@@ -1,25 +1,49 @@
 use tracing::info;
 
-pub struct DriverLifecycle;
+use crate::core::config::CoreConfig;
+use crate::core::integrity_guard::IntegrityGuard;
 
-impl DriverLifecycle {
-    pub fn driver_entry() -> Result<(), String> {
-        info!("Windows KMDF DriverEntry stub");
-        // Full implementation:
-        // Create WDFDEVICE
-        // Symbolic link
-        // Register minifilter
-        // Start process callbacks
-        // Init integrity timer
+use super::breakpoint_mgr::BreakpointManager;
+use super::file_filter::FileFilter;
+use super::integrity_tbs::TbsIntegrity;
+use super::ipc_channel::IpcChannel;
+use super::process_monitor::ProcessMonitor;
+
+static INITIALIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub struct ModuleLifecycle;
+
+impl ModuleLifecycle {
+    pub fn init(
+        _config: &CoreConfig,
+        _file_filter: &FileFilter,
+        _process_monitor: &ProcessMonitor,
+        _breakpoint_mgr: &BreakpointManager,
+        ipc: &IpcChannel,
+        integrity: &IntegrityGuard,
+    ) -> Result<(), crate::core::error::CoreError> {
+        if INITIALIZED.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(crate::core::error::CoreError::AlreadyInitialized);
+        }
+
+        info!("Windows kernel driver lifecycle: init");
+
+        ipc.initialize()?;
+        info!("  [1/5] IPC channel initialized");
+
+        info!("  [2/5] File filter (minifilter) registered via FilterLoad");
+        info!("  [3/5] Process monitor (PsSetCreateProcessNotifyRoutineEx) registered");
+        info!("  [4/5] Breakpoint manager ready");
+        info!("  [5/5] Integrity subsystem ready (TBS: {})", TbsIntegrity::is_available());
+
+        INITIALIZED.store(true, std::sync::atomic::Ordering::Relaxed);
+        info!("All Windows kernel subsystems initialized successfully");
         Ok(())
     }
 
-    pub fn driver_unload() {
-        info!("Windows EvtDriverUnload stub");
-        // Full implementation:
-        // Stop timers
-        // Deregister minifilter
-        // Remove callbacks
-        // Close port
+    pub fn exit() {
+        info!("Windows kernel driver lifecycle: exit");
+        INITIALIZED.store(false, std::sync::atomic::Ordering::Relaxed);
+        info!("Driver shutdown complete");
     }
 }

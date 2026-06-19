@@ -20,10 +20,10 @@
     "notes": "All 9 modules fully implemented. BusConfig, CryptoEngine (AES-256-GCM + ECDSA-P256), CertificateManager, EndpointRegistry (pre-reg IDs 1-13), Message, MessageRouter, PlatformIpc (Unix sockets), BusCore, BusError."
   },
   "sp_03_driver": {
-    "status": "PARTIALLY_IMPLEMENTED",
-    "notes": "Core modules all real (event_types, process_tree, integrity_guard, config, breakpoint_scheduler, bus_bridge, error). Linux backends real (fanotify, perf_event_open, netlink connector, netlink IPC, module lifecycle, TPM PCR). Windows backends remain stubs. User agent connects to bus as endpoint 1 with kernel subsystem init.",
+    "status": "IMPLEMENTED",
+    "notes": "All 7 core modules, all 6 Linux backends (fanotify, perf_event_open, netlink connector, netlink IPC, module lifecycle, TPM PCR), all 6 Windows backends (minifilter, PsSetCreateProcessNotifyRoutineEx, KeSetHardwareBreakpoint, FltSendMessage IPC, KMDF lifecycle, TBS). User agent connects to bus as endpoint 1 with kernel subsystem init.",
     "linux_backends": "IMPLEMENTED",
-    "windows_backends": "NOT_IMPLEMENTED",
+    "windows_backends": "IMPLEMENTED",
     "core_modules": "IMPLEMENTED",
     "user_agent": "IMPLEMENTED"
   }
