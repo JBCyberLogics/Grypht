@@ -13,6 +13,11 @@ pub struct MutationConfig {
     pub equivalence_test_timeout_ms: u64,
     pub idle_cpu_threshold_percent: u8,
     pub idle_time_required_seconds: u64,
+    pub logical_cores: u32,
+    pub memory_available_bytes: u64,
+    pub isa_features: Vec<String>,
+    pub os_name: String,
+    pub kernel_version: String,
 }
 
 impl Default for MutationConfig {
@@ -32,6 +37,11 @@ impl Default for MutationConfig {
             equivalence_test_timeout_ms: 1000,
             idle_cpu_threshold_percent: 20,
             idle_time_required_seconds: 300,
+            logical_cores: 0,
+            memory_available_bytes: 0,
+            isa_features: Vec::new(),
+            os_name: String::new(),
+            kernel_version: String::new(),
         }
     }
 }
@@ -48,6 +58,8 @@ pub struct DeceptionConfig {
     pub rotation_interval_minutes: u32,
     pub counter_exploitation_enabled: bool,
     pub canary_storage_paths: Vec<String>,
+    pub network_interfaces: Vec<String>,
+    pub is_removable_media_detected: bool,
 }
 
 impl Default for DeceptionConfig {
@@ -63,6 +75,8 @@ impl Default for DeceptionConfig {
             rotation_interval_minutes: 1440,
             counter_exploitation_enabled: true,
             canary_storage_paths: Vec::new(),
+            network_interfaces: Vec::new(),
+            is_removable_media_detected: false,
         }
     }
 }
@@ -118,6 +132,20 @@ impl DefenseConfig {
         let decoy_registry = if ram_gb >= 8.0 { 10 } else { 3 };
         let temporal_traps = ram_gb >= 8.0;
 
+        let logical_cores = cap.cpu_core_count;
+        let isa_features: Vec<String> = cap.cpu.features.iter().map(|f| f.to_string()).collect();
+        let memory_available = cap.memory.available_bytes;
+        let os_name = cap.operating_system.name.clone();
+        let kernel_ver = cap.operating_system.kernel_version.clone();
+        let network_interfaces: Vec<String> = cap
+            .network
+            .interfaces
+            .iter()
+            .map(|i| i.name.clone())
+            .collect();
+
+        let has_removable = cap.storage.disks.iter().any(|d| d.is_removable);
+
         let mut canary_paths = Vec::new();
         if let Ok(home) = std::env::var("HOME") {
             canary_paths.push(format!("{}/Documents", home));
@@ -127,7 +155,7 @@ impl DefenseConfig {
         canary_paths.push(std::env::temp_dir().to_string_lossy().to_string());
 
         for disk in &cap.storage.disks {
-            if disk.is_rotational {
+            if disk.is_removable {
                 for part in &disk.partitions {
                     if let Some(ref mp) = part.mount_point {
                         canary_paths.push(mp.clone());
@@ -141,6 +169,11 @@ impl DefenseConfig {
                 enabled: mutation_enabled,
                 coverage_percent,
                 interval_minutes,
+                logical_cores,
+                memory_available_bytes: memory_available,
+                isa_features,
+                os_name,
+                kernel_version: kernel_ver,
                 ..Default::default()
             },
             deception: DeceptionConfig {
@@ -152,6 +185,8 @@ impl DefenseConfig {
                 temporal_traps_enabled: temporal_traps,
                 temporal_trap_count: if temporal_traps { 5 } else { 0 },
                 canary_storage_paths: canary_paths,
+                network_interfaces,
+                is_removable_media_detected: has_removable,
                 ..Default::default()
             },
         })

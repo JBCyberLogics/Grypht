@@ -26,9 +26,6 @@ pub enum MutationError {
     #[error("Binary too large: {0}")]
     BinaryTooLarge(u64),
 
-    #[error("uVM unavailable")]
-    UvmUnavailable,
-
     #[error("Bus error: {0}")]
     BusError(String),
 

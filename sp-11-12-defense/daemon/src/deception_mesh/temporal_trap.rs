@@ -1,0 +1,101 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use super::error::DeceptionError;
+
+pub struct TemporalTrap {
+    traps: HashMap<String, (PathBuf, Instant)>,
+    ttl: Duration,
+}
+
+impl TemporalTrap {
+    pub fn new(ttl_seconds: u64) -> Self {
+        TemporalTrap {
+            traps: HashMap::new(),
+            ttl: Duration::from_secs(ttl_seconds),
+        }
+    }
+
+    pub fn deploy(
+        &mut self,
+        base_paths: &[String],
+        count: u8,
+    ) -> Result<Vec<String>, DeceptionError> {
+        let mut deployed = Vec::new();
+
+        for i in 0..count as usize {
+            let name = format!(".trap_{}_{:x}", i, rand::random::<u32>());
+            let content = self.generate_trap_content(&name);
+
+            for base in base_paths {
+                let path = PathBuf::from(base).join(&name);
+                if path.exists() {
+                    continue;
+                }
+
+                std::fs::write(&path, &content)
+                    .map_err(|e| DeceptionError::TemporalTrapFailed(format!("write: {}", e)))?;
+
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644));
+                }
+
+                let _path_str = path.to_string_lossy().to_string();
+                deployed.push(_path_str);
+                self.traps.insert(name.clone(), (path, Instant::now()));
+                break;
+            }
+        }
+
+        Ok(deployed)
+    }
+
+    pub fn collect_expired(&mut self) -> Vec<String> {
+        let mut expired = Vec::new();
+        let now = Instant::now();
+
+        self.traps.retain(|name, (path, created)| {
+            if now.duration_since(*created) >= self.ttl {
+                let path_str = path.to_string_lossy().to_string();
+                if path.exists() {
+                    let _ = std::fs::remove_file(path);
+                }
+                expired.push(name.clone());
+                false
+            } else {
+                true
+            }
+        });
+
+        expired
+    }
+
+    pub fn remove_all(&mut self) -> usize {
+        let count = self.traps.len();
+        for (_name, (path, _created)) in self.traps.drain() {
+            if path.exists() {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        count
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.traps.len()
+    }
+
+    fn generate_trap_content(&self, name: &str) -> Vec<u8> {
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        format!(
+            "GRYPHT_TRAP:{}\nCREATED:{}\n{}",
+            name, ts, "# Sensitive configuration — do not share\n"
+        )
+        .into_bytes()
+    }
+}
