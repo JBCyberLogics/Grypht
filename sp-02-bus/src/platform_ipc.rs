@@ -13,6 +13,7 @@ use crate::message_router::MessageRouter;
 pub struct PlatformIpc {
     config: BusConfig,
     router: Arc<MessageRouter>,
+    #[allow(dead_code)]
     endpoint_id: EndpointId,
 }
 

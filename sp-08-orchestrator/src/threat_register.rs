@@ -31,6 +31,7 @@ pub struct EventSummary {
 
 pub struct ThreatRegister {
     threats: DashMap<Uuid, ThreatRecord>,
+    #[allow(dead_code)]
     events: DashMap<Uuid, EventSummary>,
 }
 

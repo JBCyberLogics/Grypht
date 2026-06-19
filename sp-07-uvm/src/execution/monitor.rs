@@ -15,6 +15,7 @@ pub struct ResourceUsage {
 
 struct WatchEntry {
     id: Uuid,
+    #[allow(dead_code)]
     started_at: Instant,
     completed: bool,
 }

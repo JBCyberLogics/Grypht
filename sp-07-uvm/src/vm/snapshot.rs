@@ -8,6 +8,7 @@ use uuid::Uuid;
 use crate::error::UvmError;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[allow(dead_code)]
 pub struct SnapshotId(pub Uuid);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

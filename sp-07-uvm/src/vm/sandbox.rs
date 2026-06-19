@@ -27,6 +27,7 @@ pub struct ExecutionResult {
 }
 
 pub struct Sandbox {
+    #[allow(dead_code)]
     instance_id: Uuid,
     sandbox_dir: PathBuf,
     config: UvmConfig,

@@ -16,6 +16,7 @@ pub struct ValidationResult {
 }
 
 pub struct AdversarialValidator {
+    #[allow(dead_code)]
     bus_tx: Option<mpsc::Sender<Message>>,
 }
 

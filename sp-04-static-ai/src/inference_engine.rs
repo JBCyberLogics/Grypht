@@ -10,6 +10,7 @@ use crate::error::StaticAIError;
 pub struct InferenceEngine {
     session: Session,
     name: String,
+    #[allow(dead_code)]
     provider: String,
 }
 

@@ -17,11 +17,13 @@ use yara_generator::YaraGenerator;
 
 pub struct ThreatHunter {
     config: HunterGanConfig,
+    #[allow(dead_code)]
     bus_tx: Option<mpsc::Sender<Message>>,
     yara_gen: YaraGenerator,
     scanner: LocalScanner,
     siem: SiemConnector,
     reporter: ReportCompiler,
+    #[allow(dead_code)]
     remediator: RemediationActions,
 }
 

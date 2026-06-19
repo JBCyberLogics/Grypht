@@ -13,14 +13,15 @@ use crate::vm::sandbox::ExecutionResult;
 
 enum ExecutionStatus {
     Queued,
-    Running { started_at: Instant },
+    Running { #[allow(dead_code)] started_at: Instant },
     Completed(ExecutionResult),
-    Failed(String),
+    Failed(#[allow(dead_code)] String),
 }
 
 pub struct ExecutionManager {
     queue: ArrayQueue<PathBuf>,
     in_flight: DashMap<Uuid, ExecutionStatus>,
+    #[allow(dead_code)]
     max_concurrent: u32,
 }
 

@@ -36,6 +36,7 @@ async fn main() {
     }
 }
 
+#[allow(dead_code)]
 struct KernelSubsystems {
     file_filter: platform::FileFilter,
     process_monitor: platform::ProcessMonitor,

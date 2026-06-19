@@ -19,6 +19,7 @@ pub struct BusCore {
     cert_manager: RwLock<Option<CertificateManager>>,
     registry: EndpointRegistry,
     router: Arc<MessageRouter>,
+    #[allow(dead_code)]
     ipc: RwLock<Option<PlatformIpc>>,
     messages_processed: AtomicU64,
     messages_dropped: AtomicU64,

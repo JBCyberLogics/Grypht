@@ -21,6 +21,7 @@ use crate::vm::sandbox::{ExecutionResult, Verdict};
 struct VmEntry {
     pid: Mutex<Option<u32>>,
     sandbox_dir: PathBuf,
+    #[allow(dead_code)]
     created_at: Instant,
 }
 

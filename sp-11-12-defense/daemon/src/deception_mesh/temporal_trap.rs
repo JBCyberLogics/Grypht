@@ -59,7 +59,7 @@ impl TemporalTrap {
 
         self.traps.retain(|name, (path, created)| {
             if now.duration_since(*created) >= self.ttl {
-                let path_str = path.to_string_lossy().to_string();
+                let _path_str = path.to_string_lossy().to_string();
                 if path.exists() {
                     let _ = std::fs::remove_file(path);
                 }

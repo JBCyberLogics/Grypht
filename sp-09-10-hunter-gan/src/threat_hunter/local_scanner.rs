@@ -40,6 +40,7 @@ pub struct RegistryMatch {
 }
 
 pub struct LocalScanner {
+    #[allow(dead_code)]
     threads: u8,
     files_scanned: Arc<AtomicU64>,
     matches_found: Arc<AtomicU64>,

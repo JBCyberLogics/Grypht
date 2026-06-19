@@ -18,6 +18,7 @@ pub struct VmHandle {
 }
 
 pub struct VmPool {
+    #[allow(dead_code)]
     config: UvmConfig,
     available: Arc<Mutex<VecDeque<VmHandle>>>,
     allocated: Arc<Mutex<Vec<VmHandle>>>,
