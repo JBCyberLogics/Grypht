@@ -21,6 +21,6 @@ grypht_bus = { path = "../../sp-02-bus" }
 grypht_core = { path = "../kernel_driver" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { version = "0.27", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event"] }
+nix = { version = "0.27.1", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

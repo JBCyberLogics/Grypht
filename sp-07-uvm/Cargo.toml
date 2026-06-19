@@ -12,25 +12,25 @@ name = "grypht_uvm"
 path = "src/lib.rs"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-bincode = "1.3"
-tokio = { version = "1.35", features = ["full"] }
-dashmap = "5.5"
-parking_lot = "0.12"
-once_cell = "1.19"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-thiserror = "1.0"
-uuid = { version = "1.6", features = ["v4", "v7", "serde"] }
-zeroize = { version = "1.7", features = ["derive"] }
-crossbeam-queue = "0.3"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+bincode = "1.3.3"
+tokio = { version = "1.52.3", features = ["full"] }
+dashmap = "5.5.3"
+parking_lot = "0.12.5"
+once_cell = "1.21.4"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+thiserror = "1.0.69"
+uuid = { version = "1.23.3", features = ["v4", "v7", "serde"] }
+zeroize = { version = "1.9.0", features = ["derive"] }
+crossbeam-queue = "0.3.12"
 cfg-if = "1.0"
 grapht = { path = "../sp-01-hal" }
 grypht_bus = { path = "../sp-02-bus" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { version = "0.27", features = ["sched", "mman"] }
-libc = "0.2"
+nix = { version = "0.27.1", features = ["sched", "mman"] }
+libc = "0.2.186"
 
 [target.'cfg(target_os = "windows")'.dependencies]

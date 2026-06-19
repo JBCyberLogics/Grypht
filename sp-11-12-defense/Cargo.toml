@@ -19,29 +19,29 @@ serde.workspace = true
 serde_json.workspace = true
 bincode.workspace = true
 sha2.workspace = true
-blake3 = "1.5"
+blake3 = "1.8.5"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-dashmap = "5.5"
+dashmap = "5.5.3"
 parking_lot.workspace = true
 once_cell.workspace = true
-rand = { version = "0.8", features = ["std_rng"] }
+rand = { version = "0.8.6", features = ["std_rng"] }
 zeroize.workspace = true
 chrono.workspace = true
-regex = "1.10"
-walkdir = "2.4"
+regex = "1.12.4"
+walkdir = "2.5"
 capstone = { version = "0.14", features = ["std"] }
 keystone = "0.9"
 goblin = { version = "0.8", features = ["std", "pe32", "pe64", "elf32", "elf64", "mach32", "mach64", "endian_fd"] }
-memmap2 = "0.9"
+memmap2 = "0.9.10"
 cfg-if = "1.0"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-nix = { version = "0.27", features = ["fs", "mman", "sched", "ioctl", "signal"] }
-libc = "0.2"
+nix = { version = "0.27.1", features = ["fs", "mman", "sched", "ioctl", "signal"] }
+libc = "0.2.186"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.52", features = [

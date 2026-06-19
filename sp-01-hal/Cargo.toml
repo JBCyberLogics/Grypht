@@ -20,9 +20,9 @@ serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 chrono.workspace = true
-libc = "0.2"
-sysinfo = "0.30"
-nix = { version = "0.27", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event", "hostname"], optional = true }
-raw-cpuid = "11.0"
-whoami = "1.4"
-num_cpus = "1.16"
+libc = "0.2.186"
+sysinfo = "0.30.13"
+nix = { version = "0.27.1", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event", "hostname"], optional = true }
+raw-cpuid = "11.6"
+whoami = "1.6.1"
+num_cpus = "1.17"

@@ -12,19 +12,19 @@ name = "grypht_behavioral"
 path = "src/lib.rs"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-bincode = "1.3"
-tokio = { version = "1.35", features = ["full"] }
-dashmap = "5.5"
-parking_lot = "0.12"
-once_cell = "1.19"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
-thiserror = "1.0"
-uuid = { version = "1.6", features = ["v4", "serde"] }
-lru = "0.12"
-chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+bincode = "1.3.3"
+tokio = { version = "1.52.3", features = ["full"] }
+dashmap = "5.5.3"
+parking_lot = "0.12.5"
+once_cell = "1.21.4"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
+thiserror = "1.0.69"
+uuid = { version = "1.23.3", features = ["v4", "serde"] }
+lru = "0.12.5"
+chrono = { version = "0.4.45", features = ["serde"] }
 grapht = { path = "../sp-01-hal" }
 grypht_bus = { path = "../sp-02-bus" }
 grypht_core = { path = "../sp-03-driver/kernel_driver" }
