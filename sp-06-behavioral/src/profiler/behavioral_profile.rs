@@ -99,3 +99,127 @@ impl BehavioralProfile {
         b
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_new_profile() {
+        let profile = BehavioralProfile::new(1234, "test_process");
+        assert_eq!(profile.pid, 1234);
+        assert_eq!(profile.name, "test_process");
+        assert_eq!(profile.total_cpu, 0.0);
+        assert_eq!(profile.peak_memory, 0);
+        assert!(profile.syscall_counts.is_empty());
+        assert!(profile.file_accesses.is_empty());
+        assert_eq!(profile.network_connections, 0);
+        assert!((profile.current_risk_score).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_record_syscall() {
+        let mut profile = BehavioralProfile::new(1, "p");
+        profile.record_syscall(0);
+        profile.record_syscall(0);
+        profile.record_syscall(1);
+        assert_eq!(profile.syscall_counts.get(&0), Some(&2));
+        assert_eq!(profile.syscall_counts.get(&1), Some(&1));
+    }
+
+    #[test]
+    fn test_record_file_access() {
+        let mut profile = BehavioralProfile::new(2, "p");
+        profile.record_file_access("/etc/passwd");
+        profile.record_file_access("/tmp/evil.sh");
+        assert_eq!(profile.file_accesses.len(), 2);
+        assert_eq!(profile.file_accesses[0], "/etc/passwd");
+    }
+
+    #[test]
+    fn test_record_network_connection() {
+        let mut profile = BehavioralProfile::new(3, "p");
+        assert_eq!(profile.network_connections, 0);
+        profile.record_network_connection();
+        assert_eq!(profile.network_connections, 1);
+        profile.record_network_connection();
+        assert_eq!(profile.network_connections, 2);
+    }
+
+    #[test]
+    fn test_risk_score_empty() {
+        let profile = BehavioralProfile::new(4, "p");
+        assert!((profile.risk_score()).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_risk_score_normal_syscalls() {
+        let mut profile = BehavioralProfile::new(5, "p");
+        for _ in 0..100 {
+            profile.record_syscall(0);
+        }
+        let score = profile.risk_score();
+        assert!((score).abs() < 1e-6, "expected 0 got {}", score);
+    }
+
+    #[test]
+    fn test_risk_score_unusual_syscalls() {
+        let mut profile = BehavioralProfile::new(6, "p");
+        profile.record_syscall(59);
+        profile.record_syscall(59);
+        profile.record_syscall(61);
+        profile.record_syscall(0);
+        let score = profile.risk_score();
+        assert!(score > 0.0, "expected positive risk got {}", score);
+    }
+
+    #[test]
+    fn test_risk_score_high_memory() {
+        let mut profile = BehavioralProfile::new(7, "p");
+        profile.peak_memory = 2_000_000;
+        profile.syscall_counts.insert(0, 10);
+        let score = profile.risk_score();
+        assert!(score > 0.0);
+    }
+
+    #[test]
+    fn test_risk_score_high_network() {
+        let mut profile = BehavioralProfile::new(8, "p");
+        profile.network_connections = 150;
+        profile.syscall_counts.insert(0, 10);
+        let score = profile.risk_score();
+        assert!((score - 0.15 * 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_risk_score_capped_at_one() {
+        let mut profile = BehavioralProfile::new(9, "p");
+        profile.syscall_counts.insert(59, 1000);
+        profile.peak_memory = 100_000_000;
+        profile.network_connections = 1000;
+        let score = profile.risk_score();
+        assert!(score <= 1.0);
+    }
+
+    #[test]
+    fn test_risk_score_anomaly_history() {
+        let mut profile = BehavioralProfile::new(10, "p");
+        profile.syscall_counts.insert(0, 10);
+        profile
+            .anomaly_history
+            .push((Utc::now(), 0.8));
+        let score = profile.risk_score();
+        assert!(score > 0.0);
+    }
+
+    #[test]
+    fn test_baseline() {
+        let baseline = BehavioralProfile::baseline();
+        assert!(baseline.contains_key("syscall_rate"));
+        assert!(baseline.contains_key("cpu_percent"));
+        assert!(baseline.contains_key("memory_mb"));
+        assert!(baseline.contains_key("network_connections"));
+        assert!(baseline.contains_key("file_accesses_per_min"));
+        assert_eq!(baseline.len(), 5);
+    }
+}

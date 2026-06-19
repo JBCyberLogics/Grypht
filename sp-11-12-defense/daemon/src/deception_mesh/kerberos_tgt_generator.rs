@@ -32,3 +32,44 @@ impl KerberosTgtGenerator {
         Ok(tickets)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_generate_returns_non_empty() {
+        let gen = KerberosTgtGenerator::new();
+        let result = gen.generate().unwrap();
+        assert!(!result.is_empty());
+        let magic = b"GRYPHT_KRB_TGT";
+        assert_eq!(&result[..magic.len()], magic);
+    }
+
+    #[test]
+    fn test_generate_ticket_cache_returns_correct_count() {
+        let gen = KerberosTgtGenerator::new();
+        let tickets = gen.generate_ticket_cache(3).unwrap();
+        assert_eq!(tickets.len(), 3);
+        let magic = b"GRYPHT_KRB_TGT";
+        for ticket in &tickets {
+            assert!(!ticket.is_empty());
+            assert_eq!(&ticket[..magic.len()], magic);
+        }
+    }
+
+    #[test]
+    fn test_generate_ticket_cache_empty() {
+        let gen = KerberosTgtGenerator::new();
+        let tickets = gen.generate_ticket_cache(0).unwrap();
+        assert!(tickets.is_empty());
+    }
+
+    #[test]
+    fn test_generate_unique_each_call() {
+        let gen = KerberosTgtGenerator::new();
+        let t1 = gen.generate().unwrap();
+        let t2 = gen.generate().unwrap();
+        assert_ne!(t1, t2);
+    }
+}

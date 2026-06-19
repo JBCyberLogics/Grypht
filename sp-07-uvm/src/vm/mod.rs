@@ -68,3 +68,93 @@ impl VmPool {
         self.available.lock().len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config() -> crate::config::UvmConfig {
+        crate::config::UvmConfig {
+            max_vms: 3,
+            vm_memory_mb: 512,
+            vm_timeout_seconds: 30,
+            sandbox_temp_dir: std::env::temp_dir().join("grypht_test_vm").to_string_lossy().into(),
+            enable_networking: false,
+            enable_filesystem: true,
+            snapshot_dir: std::env::temp_dir().join("grypht_test_snap").to_string_lossy().into(),
+            max_concurrent_executions: 4,
+        }
+    }
+
+    #[test]
+    fn test_pool_creation() {
+        let config = test_config();
+        let pool = VmPool::new(&config).unwrap();
+        assert_eq!(pool.pool_size(), 3);
+        assert_eq!(pool.available(), 3);
+    }
+
+    #[test]
+    fn test_allocate_release() {
+        let config = test_config();
+        let pool = VmPool::new(&config).unwrap();
+        let handle = pool.allocate().unwrap();
+        assert_eq!(pool.available(), 2);
+        pool.release(handle);
+        assert_eq!(pool.available(), 3);
+    }
+
+    #[test]
+    fn test_allocate_beyond_capacity() {
+        let config = crate::config::UvmConfig {
+            max_vms: 2,
+            ..test_config()
+        };
+        let pool = VmPool::new(&config).unwrap();
+        let _h1 = pool.allocate().unwrap();
+        let _h2 = pool.allocate().unwrap();
+        let result = pool.allocate();
+        assert!(result.is_err());
+        assert!(matches!(result, Err(UvmError::ResourceExhausted(_))));
+    }
+
+    #[test]
+    fn test_allocate_all_and_release_all() {
+        let config = crate::config::UvmConfig {
+            max_vms: 3,
+            ..test_config()
+        };
+        let pool = VmPool::new(&config).unwrap();
+        let h1 = pool.allocate().unwrap();
+        let h2 = pool.allocate().unwrap();
+        let h3 = pool.allocate().unwrap();
+        assert_eq!(pool.available(), 0);
+        pool.release(h1);
+        assert_eq!(pool.available(), 1);
+        pool.release(h2);
+        assert_eq!(pool.available(), 2);
+        pool.release(h3);
+        assert_eq!(pool.available(), 3);
+    }
+
+    #[test]
+    fn test_pool_size_reflects_config() {
+        let config = crate::config::UvmConfig {
+            max_vms: 5,
+            ..test_config()
+        };
+        let pool = VmPool::new(&config).unwrap();
+        assert_eq!(pool.pool_size(), 5);
+    }
+
+    #[test]
+    fn test_vm_handle_has_unique_ids() {
+        let config = test_config();
+        let pool = VmPool::new(&config).unwrap();
+        let h1 = pool.allocate().unwrap();
+        let h2 = pool.allocate().unwrap();
+        assert_ne!(h1.id, h2.id);
+        pool.release(h1);
+        pool.release(h2);
+    }
+}

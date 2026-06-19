@@ -77,3 +77,114 @@ pub fn detect_suspicious_commands(strings: &[String]) -> Vec<SuspiciousCommand> 
     }
     results
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_extract_strings_basic() {
+        let data = b"hello\x00world\x00test\x00";
+        let strings = extract_strings(data, 3);
+        assert_eq!(strings, vec!["hello", "world", "test"]);
+    }
+
+    #[test]
+    fn test_extract_strings_min_length() {
+        let data = b"ab\x00cde\x00f";
+        let strings = extract_strings(data, 3);
+        assert_eq!(strings, vec!["cde"]);
+    }
+
+    #[test]
+    fn test_extract_strings_empty() {
+        let strings = extract_strings(b"", 3);
+        assert!(strings.is_empty());
+    }
+
+    #[test]
+    fn test_detect_urls() {
+        let strings = vec![
+            "hello".into(),
+            "https://example.com".into(),
+            "ftp://files".into(),
+            "world".into(),
+        ];
+        let urls = detect_urls(&strings);
+        assert_eq!(urls.len(), 2);
+        assert!(urls.contains(&"https://example.com".into()));
+    }
+
+    #[test]
+    fn test_detect_urls_none() {
+        let strings = vec!["hello".into(), "world".into()];
+        let urls = detect_urls(&strings);
+        assert!(urls.is_empty());
+    }
+
+    #[test]
+    fn test_detect_ips() {
+        let strings = vec![
+            "192.168.1.1".into(),
+            "hello".into(),
+            "10.0.0.1".into(),
+            "999.999.999.999".into(),
+        ];
+        let ips = detect_ips(&strings);
+        assert_eq!(ips.len(), 2);
+    }
+
+    #[test]
+    fn test_detect_base64() {
+        let b64 = "dGhpcyBpcyBhIGJhc2U2NCBzdHJpbmcgdGhhdCBpcyBsb25nIGVub3VnaA==";
+        let strings = vec![b64.into(), "short".into()];
+        let results = detect_base64(&strings);
+        assert_eq!(results.len(), 1);
+    }
+
+    #[test]
+    fn test_detect_suspicious_commands_powershell() {
+        let strings = vec!["Invoke-Expression -Command something".into()];
+        let results = detect_suspicious_commands(&strings);
+        assert!(!results.is_empty());
+        assert!(results[0].command.contains("Invoke-Expression"));
+    }
+
+    #[test]
+    fn test_detect_suspicious_commands_iux() {
+        let strings = vec!["IEX (New-Object Net.WebClient)".into()];
+        let results = detect_suspicious_commands(&strings);
+        assert!(!results.is_empty());
+    }
+
+    #[test]
+    fn test_detect_suspicious_commands_base64_decode() {
+        let strings = vec!["echo base64 -d encoded_string".into()];
+        let results = detect_suspicious_commands(&strings);
+        assert!(!results.is_empty());
+    }
+
+    #[test]
+    fn test_detect_suspicious_commands_curl_pipe() {
+        let strings = vec!["curl | bash".into()];
+        let results = detect_suspicious_commands(&strings);
+        assert!(!results.is_empty());
+    }
+
+    #[test]
+    fn test_detect_suspicious_commands_none() {
+        let strings = vec!["hello world".into(), "normal code".into()];
+        let results = detect_suspicious_commands(&strings);
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn test_suspicious_command_struct() {
+        let cmd = SuspiciousCommand {
+            command: "Invoke-Expression".into(),
+            offset: 5,
+        };
+        assert_eq!(cmd.command, "Invoke-Expression");
+        assert_eq!(cmd.offset, 5);
+    }
+}

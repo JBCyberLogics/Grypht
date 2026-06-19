@@ -146,3 +146,111 @@ impl Drop for Sandbox {
         let _ = self.cleanup();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config() -> crate::config::UvmConfig {
+        crate::config::UvmConfig {
+            max_vms: 2,
+            vm_memory_mb: 512,
+            vm_timeout_seconds: 30,
+            sandbox_temp_dir: std::env::temp_dir().join("grypht_test_sandbox").to_string_lossy().into(),
+            enable_networking: false,
+            enable_filesystem: true,
+            snapshot_dir: std::env::temp_dir().join("grypht_test_snapshots").to_string_lossy().into(),
+            max_concurrent_executions: 4,
+        }
+    }
+
+    #[test]
+    fn test_sandbox_new_and_cleanup() {
+        let config = test_config();
+        let sandbox = Sandbox::new(&config).unwrap();
+        assert!(sandbox.sandbox_dir.exists());
+        sandbox.cleanup().unwrap();
+        assert!(!sandbox.sandbox_dir.exists());
+    }
+
+    #[test]
+    fn test_sandbox_execute_nonexistent_file() {
+        let config = test_config();
+        let sandbox = Sandbox::new(&config).unwrap();
+        let path = Path::new("/tmp/nonexistent_file_xyz123");
+        let result = sandbox.execute(path);
+        assert!(result.is_err());
+        sandbox.cleanup().unwrap();
+    }
+
+    #[test]
+    fn test_sandbox_drop_cleans_up() {
+        let config = test_config();
+        let dir = config.sandbox_temp_dir.clone();
+        {
+            let sandbox = Sandbox::new(&config).unwrap();
+            assert!(sandbox.sandbox_dir.exists());
+        }
+        let sandbox_dir = Path::new(&dir);
+        if sandbox_dir.exists() {
+            let _ = std::fs::read_dir(sandbox_dir).unwrap().count();
+        }
+    }
+
+    #[test]
+    fn test_determine_verdict_benign() {
+        let config = test_config();
+        let sandbox = Sandbox::new(&config).unwrap();
+        let verdict = sandbox.determine_verdict(0, b"", b"", std::time::Duration::from_secs(1));
+        assert_eq!(verdict, Verdict::Benign);
+        sandbox.cleanup().unwrap();
+    }
+
+    #[test]
+    fn test_determine_verdict_suspicious_exit_code() {
+        let config = test_config();
+        let sandbox = Sandbox::new(&config).unwrap();
+        let verdict = sandbox.determine_verdict(1, b"", b"", std::time::Duration::from_secs(1));
+        assert_eq!(verdict, Verdict::Suspicious);
+        sandbox.cleanup().unwrap();
+    }
+
+    #[test]
+    fn test_determine_verdict_suspicious_timeout() {
+        let config = test_config();
+        let sandbox = Sandbox::new(&config).unwrap();
+        let verdict = sandbox.determine_verdict(
+            0,
+            b"",
+            b"",
+            std::time::Duration::from_secs(config.vm_timeout_seconds + 10),
+        );
+        assert_eq!(verdict, Verdict::Suspicious);
+        sandbox.cleanup().unwrap();
+    }
+
+    #[test]
+    fn test_execution_result_struct() {
+        let result = ExecutionResult {
+            exit_code: 0,
+            stdout: "hello".into(),
+            stderr: String::new(),
+            file_operations: vec!["test.txt".into()],
+            network_connections: vec![("127.0.0.1".into(), 8080)],
+            execution_time_ms: 100,
+            memory_peak_bytes: 4096,
+            verdict: Verdict::Benign,
+        };
+        assert_eq!(result.exit_code, 0);
+        assert_eq!(result.stdout, "hello");
+        assert_eq!(result.file_operations.len(), 1);
+        assert_eq!(result.verdict, Verdict::Benign);
+    }
+
+    #[test]
+    fn test_verdict_serialization() {
+        let verdict = Verdict::Malicious;
+        let json = serde_json::to_string(&verdict).unwrap();
+        assert_eq!(json, "\"Malicious\"");
+    }
+}

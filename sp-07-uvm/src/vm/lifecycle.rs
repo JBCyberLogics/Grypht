@@ -110,3 +110,67 @@ impl VmInstance {
         self.state
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_vm_config() -> VmConfig {
+        VmConfig {
+            memory_mb: 512,
+            cpu_limit: 1.0,
+            enable_net: false,
+            rootfs_path: "/tmp/grypht_rootfs".into(),
+        }
+    }
+
+    #[test]
+    fn test_vm_instance_new() {
+        let config = test_vm_config();
+        let vm = VmInstance::new(config.clone());
+        assert_eq!(vm.state, VmState::Allocated);
+        assert_eq!(vm.config.memory_mb, 512);
+        assert!(vm.started_at.is_none());
+        assert!(vm.pid.is_none());
+        assert_eq!(vm.memory_used, 0);
+    }
+
+    #[test]
+    fn test_vm_instance_status() {
+        let config = test_vm_config();
+        let vm = VmInstance::new(config);
+        assert_eq!(vm.status(), VmState::Allocated);
+    }
+
+    #[test]
+    fn test_vm_instance_start_not_linux() {
+        if cfg!(not(target_os = "linux")) {
+            let config = test_vm_config();
+            let mut vm = VmInstance::new(config);
+            let result = vm.start();
+            assert!(result.is_err());
+            assert_eq!(vm.state, VmState::Failed);
+        }
+    }
+
+    #[test]
+    fn test_vm_config_defaults() {
+        let config = test_vm_config();
+        assert!(!config.enable_net);
+        assert_eq!(config.memory_mb, 512);
+        assert!((config.cpu_limit - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_vm_state_transitions() {
+        let config = test_vm_config();
+        let mut vm = VmInstance::new(config);
+        assert_eq!(vm.state, VmState::Allocated);
+        vm.state = VmState::Running;
+        assert_eq!(vm.status(), VmState::Running);
+        vm.state = VmState::Stopped;
+        assert_eq!(vm.status(), VmState::Stopped);
+        vm.state = VmState::Failed;
+        assert_eq!(vm.status(), VmState::Failed);
+    }
+}

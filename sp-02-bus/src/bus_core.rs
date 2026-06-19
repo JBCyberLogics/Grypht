@@ -189,6 +189,148 @@ impl BusCore {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_test_busconfig() -> BusConfig {
+        BusConfig {
+            node_identity: "test-node".into(),
+            hardware_aes_ni: false,
+            hardware_sha_ni: false,
+            cpu_simd_level: 0,
+            cpu_core_count: 4,
+            ram_total_gb: 8.0,
+            tpm_available: false,
+            tpm_version: None,
+            max_message_size: 65536,
+            max_connections: 16,
+            message_timeout_ms: 5000,
+            platform: "Linux".into(),
+            session_key: [0x42u8; 32],
+        }
+    }
+
+    #[tokio::test]
+    async fn test_buscore_new_succeeds() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config);
+        assert!(bus.is_ok());
+        let bus = bus.unwrap();
+        assert!(!bus.initialized.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn test_initialize_succeeds() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        let result = bus.initialize().await;
+        assert!(result.is_ok());
+        assert!(bus.initialized.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn test_initialize_registers_13_endpoints() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+        assert_eq!(bus.registry.count(), 13);
+    }
+
+    #[tokio::test]
+    async fn test_list_endpoints_returns_13() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+        let endpoints = bus.list_endpoints().await;
+        assert_eq!(endpoints.len(), 13);
+    }
+
+    #[tokio::test]
+    async fn test_double_initialize_fails() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+        let result = bus.initialize().await;
+        match result {
+            Err(BusError::AlreadyInitialized) => {}
+            _ => panic!("Expected AlreadyInitialized error, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_send_before_init_returns_not_initialized() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        let result = bus.send(1, vec![0u8; 16]).await;
+        match result {
+            Err(BusError::NotInitialized) => {}
+            _ => panic!("Expected NotInitialized error, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_health_check_after_init() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+
+        let health = bus.health_check();
+        assert!(health.active);
+        assert_eq!(health.endpoints_registered, 13);
+        assert_eq!(health.messages_processed, 0);
+        assert_eq!(health.messages_dropped, 0);
+        assert!(matches!(health.crypto_status, CryptoStatus::Ready));
+    }
+
+    #[tokio::test]
+    async fn test_get_endpoint_status_for_known_endpoint() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+
+        let status = bus.get_endpoint_status(1).await;
+        assert!(status.is_ok());
+        assert_eq!(status.unwrap(), EndpointStatus::Active);
+    }
+
+    #[tokio::test]
+    async fn test_get_endpoint_status_for_unknown_endpoint() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+
+        let status = bus.get_endpoint_status(999).await;
+        match status {
+            Err(BusError::EndpointNotFound(999)) => {}
+            _ => panic!("Expected EndpointNotFound(999), got {:?}", status),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_shutdown_sets_initialized_false() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+        bus.initialize().await.unwrap();
+        assert!(bus.initialized.load(Ordering::SeqCst));
+
+        bus.shutdown().await.unwrap();
+        assert!(!bus.initialized.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn test_health_check_before_init() {
+        let config = make_test_busconfig();
+        let bus = BusCore::new(config).unwrap();
+
+        let health = bus.health_check();
+        assert!(!health.active);
+        assert_eq!(health.endpoints_registered, 0);
+        assert_eq!(health.messages_processed, 0);
+        assert_eq!(health.messages_dropped, 0);
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum CryptoStatus {
     Ready,

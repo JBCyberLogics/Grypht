@@ -60,3 +60,50 @@ impl SignalProcessor {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_signal_processor_process_basic() {
+        let processor = SignalProcessor::new(128, 1000.0);
+        let samples: Vec<f32> = (0..128).map(|i| (i as f32 / 128.0 * 2.0 * std::f32::consts::PI).sin()).collect();
+        let features = processor.process(&samples).unwrap();
+        assert!(features.spectral_energy > 0.0);
+        assert!(features.dominant_freq >= 0.0);
+        assert!(features.spectral_entropy >= 0.0);
+    }
+
+    #[test]
+    fn test_signal_processor_empty_samples() {
+        let processor = SignalProcessor::new(128, 1000.0);
+        let result = processor.process(&[]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_signal_processor_zero_input() {
+        let processor = SignalProcessor::new(64, 500.0);
+        let samples = vec![0.0f32; 64];
+        let features = processor.process(&samples).unwrap();
+        assert!((features.spectral_energy).abs() < 1e-6);
+        assert!((features.spectral_entropy).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_signal_features_struct() {
+        let features = SignalFeatures {
+            spectral_energy: 1.0,
+            dominant_freq: 100.0,
+            spectral_entropy: 0.5,
+            mean: 0.0,
+            variance: 1.0,
+            skewness: 0.0,
+            kurtosis: 0.0,
+            chi_square_stat: 0.0,
+        };
+        assert!((features.spectral_energy - 1.0).abs() < 1e-6);
+        assert!((features.dominant_freq - 100.0).abs() < 1e-6);
+    }
+}

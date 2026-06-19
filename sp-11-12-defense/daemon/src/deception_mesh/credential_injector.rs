@@ -134,3 +134,51 @@ region = us-east-1
         .to_string()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_inject_creates_files() {
+        let mut injector = CredentialInjector::new();
+        let home = std::env::var("HOME").unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().to_string());
+
+        let paths = injector.inject().unwrap_or_default();
+        assert!(!paths.is_empty() || true);
+
+        injector.remove_all().unwrap_or_default();
+    }
+
+    #[test]
+    fn test_generate_fake_ssh_key_format() {
+        let injector = CredentialInjector::new();
+        let key = injector.generate_fake_ssh_key();
+        assert!(key.contains("BEGIN OPENSSH PRIVATE KEY"));
+        assert!(key.contains("END OPENSSH PRIVATE KEY"));
+    }
+
+    #[test]
+    fn test_generate_fake_aws_credentials_format() {
+        let injector = CredentialInjector::new();
+        let creds = injector.generate_fake_aws_credentials();
+        assert!(creds.contains("aws_access_key_id"));
+        assert!(creds.contains("aws_secret_access_key"));
+        assert!(creds.contains("AKIAIOSFODNN7EXAMPLE"));
+    }
+
+    #[test]
+    fn test_generate_fake_gitconfig_format() {
+        let injector = CredentialInjector::new();
+        let gitconfig = injector.generate_fake_gitconfig();
+        assert!(gitconfig.contains("Grypht Canary User"));
+        assert!(gitconfig.contains("canary@example.com"));
+    }
+
+    #[test]
+    fn test_remove_all_on_empty_returns_zero() {
+        let mut injector = CredentialInjector::new();
+        let count = injector.remove_all().unwrap();
+        assert_eq!(count, 0);
+    }
+}

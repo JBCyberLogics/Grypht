@@ -98,3 +98,46 @@ WantedBy=multi-user.target
         Ok(count)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_deploy_all_returns_correct_count() {
+        let mut deployer = RegistryDeployer::new();
+        let result = deployer.deploy_all(3).unwrap();
+        assert_eq!(result.len(), 3);
+        assert_eq!(deployer.entries.len(), 3);
+    }
+
+    #[test]
+    fn test_deploy_all_zero() {
+        let mut deployer = RegistryDeployer::new();
+        let result = deployer.deploy_all(0).unwrap();
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_deploy_all_uses_fake_names() {
+        let mut deployer = RegistryDeployer::new();
+        let result = deployer.deploy_all(5).unwrap();
+        assert_eq!(result.len(), 5);
+    }
+
+    #[test]
+    fn test_remove_all_empty() {
+        let mut deployer = RegistryDeployer::new();
+        let count = deployer.remove_all().unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn test_deploy_and_remove() {
+        let mut deployer = RegistryDeployer::new();
+        deployer.deploy_all(3).unwrap();
+        let count = deployer.remove_all().unwrap();
+        assert_eq!(count, 3);
+        assert!(deployer.entries.is_empty());
+    }
+}

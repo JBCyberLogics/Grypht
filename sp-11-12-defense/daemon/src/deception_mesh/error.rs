@@ -32,3 +32,20 @@ pub enum DeceptionError {
     #[error("Configuration invalid: {0}")]
     ConfigInvalid(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_deception_error_display() {
+        let err = DeceptionError::DeploymentFailed("permission denied".into());
+        assert!(err.to_string().contains("permission denied"));
+
+        let err = DeceptionError::TemporalTrapFailed("write error".into());
+        assert!(err.to_string().contains("write error"));
+
+        let err = DeceptionError::RemovableMediaNotFound;
+        assert_eq!(err.to_string(), "Removable media not found");
+    }
+}

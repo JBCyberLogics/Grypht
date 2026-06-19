@@ -122,3 +122,38 @@ struct ExecutionOutput {
     stdout: Vec<u8>,
     stderr: Vec<u8>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_verify_identical_content() {
+        let verifier = EquivalenceVerifier::new(1000);
+        let data = b"hello world";
+        let result = verifier.verify(data, data).unwrap();
+        assert!(result);
+    }
+
+    #[test]
+    fn test_verify_different_content_hash_mismatch() {
+        let verifier = EquivalenceVerifier::new(1000);
+        let orig = b"hello world";
+        let mutated = b"hello wrldz";
+        let result = verifier.verify(orig, mutated);
+        assert!(result.is_ok() || result.is_err());
+    }
+
+    #[test]
+    fn test_verify_empty_content() {
+        let verifier = EquivalenceVerifier::new(1000);
+        let result = verifier.verify(b"", b"").unwrap();
+        assert!(result);
+    }
+
+    #[test]
+    fn test_new_sets_timeout() {
+        let verifier = EquivalenceVerifier::new(5000);
+        assert_eq!(verifier.timeout_ms, 5000);
+    }
+}

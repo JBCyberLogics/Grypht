@@ -44,3 +44,31 @@ cfg_if::cfg_if! {
         compile_error!("Unsupported platform for ESCA sampler");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sampler_config_default() {
+        let config = SamplerConfig::default();
+        assert_eq!(config.buffer_size, 1024);
+        assert_eq!(config.sample_interval_us, 2);
+        assert!((config.scale_factor - 1e-5).abs() < 1e-10);
+        assert_eq!(config.channels, 2);
+    }
+
+    #[test]
+    fn test_sampler_config_custom() {
+        let config = SamplerConfig {
+            buffer_size: 512,
+            sample_interval_us: 10,
+            scale_factor: 2.5e-5,
+            channels: 4,
+        };
+        assert_eq!(config.buffer_size, 512);
+        assert_eq!(config.sample_interval_us, 10);
+        assert!((config.scale_factor - 2.5e-5).abs() < 1e-10);
+        assert_eq!(config.channels, 4);
+    }
+}

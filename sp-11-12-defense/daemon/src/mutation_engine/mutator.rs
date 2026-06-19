@@ -171,3 +171,85 @@ impl CodeMutator {
         selected
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_apply_mutations_empty() {
+        let mut mutator = CodeMutator::new();
+        let result = mutator.apply_mutations(b"").unwrap();
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_mutate_nop_insertion_produces_output() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x48\x31\xc0\x48\x31\xdb\x48\x31\xc9";
+        let result = mutator.mutate_nop_insertion(input).unwrap();
+        assert!(!result.is_empty());
+        assert!(result.len() >= input.len());
+    }
+
+    #[test]
+    fn test_mutate_nop_insertion_preserves_prefix() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x48\x31\xc0";
+        let result = mutator.mutate_nop_insertion(input).unwrap();
+        assert_eq!(&result[..3], b"\x48\x31\xc0");
+    }
+
+    #[test]
+    fn test_mutate_register_swap_handles_xor() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x48\x31\xc0\x48\x31\xdb";
+        let result = mutator.mutate_register_swap(input).unwrap();
+        assert_eq!(result.len(), input.len());
+    }
+
+    #[test]
+    fn test_mutate_register_swap_handles_mov() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x48\x89\xc0\x48\x89\xdb";
+        let result = mutator.mutate_register_swap(input).unwrap();
+        assert_eq!(result.len(), input.len());
+    }
+
+    #[test]
+    fn test_mutate_instruction_substitution_handles_add_sub() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x01\xc0\x29\xdb";
+        let result = mutator.mutate_instruction_substitution(input).unwrap();
+        assert_eq!(result.len(), input.len());
+    }
+
+    #[test]
+    fn test_mutate_instruction_substitution_handles_push() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x50\x51\x52";
+        let result = mutator.mutate_instruction_substitution(input).unwrap();
+        assert!(result.len() >= input.len());
+    }
+
+    #[test]
+    fn test_select_mutation_targets_empty() {
+        let mutator = CodeMutator::new();
+        let result = mutator.select_mutation_targets(&[], 50.0);
+        assert!(result.is_empty());
+    }
+
+    #[test]
+    fn test_is_available() {
+        let mutator = CodeMutator::new();
+        assert!(mutator.is_available());
+    }
+
+    #[test]
+    fn test_apply_mutations_changes_bytes() {
+        let mut mutator = CodeMutator::new();
+        let input = b"\x48\x31\xc0\x48\x31\xdb";
+        let result = mutator.apply_mutations(input).unwrap();
+        assert!(!result.is_empty());
+    }
+}

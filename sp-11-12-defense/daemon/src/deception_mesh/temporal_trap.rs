@@ -99,3 +99,85 @@ impl TemporalTrap {
         .into_bytes()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn test_deploy_creates_traps() {
+        let mut trap = TemporalTrap::new(3600);
+        let base_paths = vec![std::env::temp_dir().to_string_lossy().to_string()];
+
+        let deployed = trap.deploy(&base_paths, 3).unwrap();
+        assert_eq!(deployed.len(), 3);
+        assert_eq!(trap.active_count(), 3);
+
+        for path_str in &deployed {
+            assert!(PathBuf::from(path_str).exists());
+            let _ = std::fs::remove_file(path_str);
+        }
+    }
+
+    #[test]
+    fn test_collect_expired_with_ttl_zero() {
+        let mut trap = TemporalTrap::new(0);
+        let base_paths = vec![std::env::temp_dir().to_string_lossy().to_string()];
+
+        let deployed = trap.deploy(&base_paths, 2).unwrap();
+        assert_eq!(deployed.len(), 2);
+
+        std::thread::sleep(Duration::from_millis(10));
+        let expired = trap.collect_expired();
+        assert_eq!(expired.len(), 2);
+
+        for path_str in &deployed {
+            assert!(!PathBuf::from(path_str).exists());
+        }
+    }
+
+    #[test]
+    fn test_remove_all_clears_traps() {
+        let mut trap = TemporalTrap::new(3600);
+        let base_paths = vec![std::env::temp_dir().to_string_lossy().to_string()];
+
+        trap.deploy(&base_paths, 3).unwrap();
+        let removed = trap.remove_all();
+        assert_eq!(removed, 3);
+        assert_eq!(trap.active_count(), 0);
+    }
+
+    #[test]
+    fn test_active_count_starts_zero() {
+        let trap = TemporalTrap::new(3600);
+        assert_eq!(trap.active_count(), 0);
+    }
+
+    #[test]
+    fn test_generate_trap_content_contains_marker() {
+        let trap = TemporalTrap::new(3600);
+        let content = trap.generate_trap_content("test_trap");
+        let text = String::from_utf8_lossy(&content);
+        assert!(text.contains("GRYPHT_TRAP"));
+        assert!(text.contains("test_trap"));
+    }
+
+    #[test]
+    fn test_deploy_skips_existing_paths() {
+        let mut trap = TemporalTrap::new(3600);
+        let base_paths = vec![std::env::temp_dir().to_string_lossy().to_string()];
+
+        let deployed = trap.deploy(&base_paths, 1).unwrap();
+        let deployed2 = trap.deploy(&base_paths, 1).unwrap();
+        assert_eq!(deployed.len(), 1);
+        assert_eq!(deployed2.len(), 1);
+
+        for path_str in &deployed {
+            let _ = std::fs::remove_file(path_str);
+        }
+        for path_str in &deployed2 {
+            let _ = std::fs::remove_file(path_str);
+        }
+    }
+}

@@ -63,3 +63,64 @@ impl SyscallTracker {
         unusual_count as f64 / total as f64
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_syscall_tracker_new() {
+        let tracker = SyscallTracker::new(100);
+        assert!((tracker.anomaly_score(1)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_syscall_tracker_track_normal() {
+        let tracker = SyscallTracker::new(100);
+        tracker.track(1, 0, &[]).unwrap();
+        tracker.track(1, 1, &[]).unwrap();
+        tracker.track(1, 2, &[]).unwrap();
+        let score = tracker.anomaly_score(1);
+        assert!((score).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_syscall_tracker_track_unusual() {
+        let tracker = SyscallTracker::new(100);
+        tracker.track(1, 59, &[]).unwrap();
+        tracker.track(1, 61, &[]).unwrap();
+        tracker.track(1, 0, &[]).unwrap();
+        tracker.track(1, 0, &[]).unwrap();
+        let score = tracker.anomaly_score(1);
+        assert!((score - 0.5).abs() < 1e-6, "expected 0.5 got {}", score);
+    }
+
+    #[test]
+    fn test_syscall_tracker_get_window() {
+        let tracker = SyscallTracker::new(50);
+        tracker.track(1, 0, &[]).unwrap();
+        tracker.track(1, 1, &[]).unwrap();
+        let window = tracker.get_window(1);
+        assert!(window.is_some());
+        let map = window.unwrap();
+        assert_eq!(map.get(&0).map(|v| *v), Some(1));
+        assert_eq!(map.get(&1).map(|v| *v), Some(1));
+    }
+
+    #[test]
+    fn test_syscall_tracker_get_window_nonexistent() {
+        let tracker = SyscallTracker::new(50);
+        assert!(tracker.get_window(99999).is_none());
+    }
+
+    #[test]
+    fn test_syscall_tracker_multi_pid() {
+        let tracker = SyscallTracker::new(100);
+        tracker.track(1, 0, &[]).unwrap();
+        tracker.track(2, 59, &[]).unwrap();
+        let score1 = tracker.anomaly_score(1);
+        let score2 = tracker.anomaly_score(2);
+        assert!((score1).abs() < 1e-6);
+        assert!((score2 - 1.0).abs() < 1e-6);
+    }
+}

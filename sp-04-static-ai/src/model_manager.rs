@@ -73,3 +73,105 @@ impl ModelManager {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::AIConfig;
+
+    fn test_config() -> AIConfig {
+        AIConfig {
+            models_to_load: vec!["test_model".into()],
+            execution_provider: "CPU".into(),
+            inference_precision: "FP32".into(),
+            thread_pool_size: 2,
+            cache_max_entries: 100,
+            max_file_size_bytes: 1024,
+            max_concurrent_analyses: 2,
+            model_directory: "/tmp/grypht_test_models".into(),
+        }
+    }
+
+    #[test]
+    fn test_model_manager_new() {
+        let config = test_config();
+        let manager = ModelManager::new(&config).unwrap();
+        assert!(manager.models.is_empty());
+    }
+
+    #[test]
+    fn test_health_check_empty() {
+        let config = test_config();
+        let manager = ModelManager::new(&config).unwrap();
+        let health = manager.health_check();
+        assert_eq!(health.models_loaded, 0);
+        assert_eq!(health.models_total, 1);
+        assert!(!health.ready);
+    }
+
+    #[test]
+    fn test_run_inference_no_models() {
+        let config = test_config();
+        let mut manager = ModelManager::new(&config).unwrap();
+        let features = [0.0f32; 512];
+        let scores = manager.run_inference(&features).unwrap();
+        assert!(scores.is_empty());
+    }
+
+    #[test]
+    fn test_get_loaded_model_names() {
+        let config = test_config();
+        let manager = ModelManager::new(&config).unwrap();
+        let names = manager.get_loaded_model_names();
+        assert_eq!(names, vec!["test_model"]);
+    }
+
+    #[test]
+    fn test_health_check_zero_models() {
+        let config = AIConfig {
+            models_to_load: vec![],
+            ..test_config()
+        };
+        let manager = ModelManager::new(&config).unwrap();
+        let health = manager.health_check();
+        assert_eq!(health.models_loaded, 0);
+        assert_eq!(health.models_total, 0);
+        assert!(health.ready);
+    }
+
+    #[test]
+    fn test_verdict_variants() {
+        match Verdict::Benign {
+            Verdict::Benign => {}
+            _ => panic!("expected Benign"),
+        }
+        match Verdict::LikelyBenign {
+            Verdict::LikelyBenign => {}
+            _ => panic!("expected LikelyBenign"),
+        }
+        match Verdict::Uncertain {
+            Verdict::Uncertain => {}
+            _ => panic!("expected Uncertain"),
+        }
+        match Verdict::LikelyMalicious {
+            Verdict::LikelyMalicious => {}
+            _ => panic!("expected LikelyMalicious"),
+        }
+        match Verdict::Malicious {
+            Verdict::Malicious => {}
+            _ => panic!("expected Malicious"),
+        }
+    }
+
+    #[test]
+    fn test_model_health_struct() {
+        let health = ModelHealth {
+            models_loaded: 2,
+            models_total: 5,
+            ready: false,
+        };
+        assert_eq!(health.models_loaded, 2);
+        assert_eq!(health.models_total, 5);
+        assert!(!health.ready);
+    }
+}

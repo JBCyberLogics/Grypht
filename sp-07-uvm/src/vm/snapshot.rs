@@ -121,3 +121,115 @@ impl SnapshotManager {
         snapshots
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_dir() -> PathBuf {
+        std::env::temp_dir().join(format!("grypht_test_snap_{}", std::process::id()))
+    }
+
+    #[test]
+    fn test_create_snapshot() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snap_id = manager.create_snapshot(vm_id, Some("test-snap")).unwrap();
+        let snap_dir = dir.join(vm_id.to_string()).join(snap_id.0.to_string());
+        assert!(snap_dir.exists());
+        assert!(snap_dir.join("snapshot.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_create_snapshot_without_label() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snap_id = manager.create_snapshot(vm_id, None).unwrap();
+        let snap_dir = dir.join(vm_id.to_string()).join(snap_id.0.to_string());
+        assert!(snap_dir.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_restore_snapshot_not_found() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snap_id = SnapshotId(Uuid::new_v4());
+        let result = manager.restore(vm_id, snap_id);
+        assert!(result.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_restore_snapshot_success() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snap_id = manager.create_snapshot(vm_id, Some("restore-test")).unwrap();
+        let result = manager.restore(vm_id, snap_id);
+        assert!(result.is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_delete_snapshot() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snap_id = manager.create_snapshot(vm_id, Some("delete-me")).unwrap();
+        let snap_dir = dir.join(vm_id.to_string()).join(snap_id.0.to_string());
+        assert!(snap_dir.exists());
+        manager.delete_snapshot(snap_id).unwrap();
+        assert!(!snap_dir.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_list_snapshots() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let _s1 = manager.create_snapshot(vm_id, Some("first")).unwrap();
+        let _s2 = manager.create_snapshot(vm_id, Some("second")).unwrap();
+        let snapshots = manager.list_snapshots(vm_id);
+        assert_eq!(snapshots.len(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_list_snapshots_none() {
+        let dir = test_dir();
+        let manager = SnapshotManager::new(&dir);
+        let vm_id = Uuid::new_v4();
+        let snapshots = manager.list_snapshots(vm_id);
+        assert!(snapshots.is_empty());
+    }
+
+    #[test]
+    fn test_snapshot_info_struct() {
+        let id = SnapshotId(Uuid::new_v4());
+        let vm_id = Uuid::new_v4();
+        let info = SnapshotInfo {
+            id,
+            vm_id,
+            created_at: 1234567890,
+            size_bytes: 4096,
+            label: "test".into(),
+        };
+        assert_eq!(info.label, "test");
+        assert_eq!(info.size_bytes, 4096);
+        assert_eq!(info.vm_id, vm_id);
+        assert_eq!(info.id, id);
+    }
+
+    #[test]
+    fn test_snapshot_id_partial_eq() {
+        let id1 = SnapshotId(Uuid::nil());
+        let id2 = SnapshotId(Uuid::nil());
+        assert_eq!(id1, id2);
+    }
+}

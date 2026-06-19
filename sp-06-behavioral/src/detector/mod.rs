@@ -78,3 +78,83 @@ impl AnomalyScorer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiler::BehavioralProfile;
+
+    #[test]
+    fn test_classify_benign() {
+        assert!(matches!(AnomalyScorer::classify(0.0), AnomalyLevel::Benign));
+        assert!(matches!(AnomalyScorer::classify(0.34), AnomalyLevel::Benign));
+    }
+
+    #[test]
+    fn test_classify_suspicious() {
+        assert!(matches!(AnomalyScorer::classify(0.35), AnomalyLevel::Suspicious));
+        assert!(matches!(AnomalyScorer::classify(0.64), AnomalyLevel::Suspicious));
+    }
+
+    #[test]
+    fn test_classify_anomalous() {
+        assert!(matches!(AnomalyScorer::classify(0.65), AnomalyLevel::Anomalous));
+        assert!(matches!(AnomalyScorer::classify(0.84), AnomalyLevel::Anomalous));
+    }
+
+    #[test]
+    fn test_classify_malicious() {
+        assert!(matches!(AnomalyScorer::classify(0.85), AnomalyLevel::Malicious));
+        assert!(matches!(AnomalyScorer::classify(1.0), AnomalyLevel::Malicious));
+    }
+
+    #[test]
+    fn test_score_low() {
+        let profile = BehavioralProfile::new(1001, "test_proc");
+        let score = AnomalyScorer::score(&profile);
+        assert!((score).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_analyze_low_score() {
+        let profile = BehavioralProfile::new(2001, "normal_process");
+        let report = AnomalyScorer::analyze(&profile);
+        assert!(matches!(report.level, AnomalyLevel::Benign));
+        assert_eq!(report.pid, 2001);
+        assert!(report.indicators.is_empty());
+    }
+
+    #[test]
+    fn test_analyze_high_memory() {
+        let mut profile = BehavioralProfile::new(3001, "memory_hog");
+        profile.peak_memory = 600_000;
+        profile.syscall_counts.insert(0, 10);
+        let report = AnomalyScorer::analyze(&profile);
+        assert!(report.indicators.iter().any(|i| i.contains("memory")));
+    }
+
+    #[test]
+    fn test_analyze_excessive_network() {
+        let mut profile = BehavioralProfile::new(4001, "net_hog");
+        profile.network_connections = 100;
+        profile.syscall_counts.insert(0, 10);
+        let report = AnomalyScorer::analyze(&profile);
+        assert!(report.indicators.iter().any(|i| i.contains("network")));
+    }
+
+    #[test]
+    fn test_analyze_unusual_syscalls() {
+        let mut profile = BehavioralProfile::new(5001, "suspicious");
+        profile.syscall_counts.insert(59, 5);
+        let report = AnomalyScorer::analyze(&profile);
+        assert!(report.indicators.iter().any(|i| i.contains("syscall")));
+    }
+
+    #[test]
+    fn test_anomaly_report_fields() {
+        let profile = BehavioralProfile::new(6001, "test");
+        let report = AnomalyScorer::analyze(&profile);
+        assert_eq!(report.name, "test");
+        assert_eq!(report.pid, 6001);
+    }
+}

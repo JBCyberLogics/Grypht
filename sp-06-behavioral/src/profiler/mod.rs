@@ -59,3 +59,27 @@ impl Profiler {
         self.profiles.iter().map(|r| r.clone()).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_profiler_new() {
+        let profiler = Profiler::new(100, 24);
+        assert!(profiler.all_profiles().is_empty());
+    }
+
+    #[test]
+    fn test_profiler_get_nonexistent() {
+        let profiler = Profiler::new(100, 24);
+        assert!(profiler.get_profile(99999).is_none());
+    }
+
+    #[test]
+    fn test_profiler_prune_empty() {
+        let profiler = Profiler::new(100, 24);
+        profiler.prune_old();
+        assert!(profiler.all_profiles().is_empty());
+    }
+}

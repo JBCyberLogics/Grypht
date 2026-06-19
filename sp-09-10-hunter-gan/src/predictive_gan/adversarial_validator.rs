@@ -58,3 +58,106 @@ impl AdversarialValidator {
         Ok(results)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn test_validate_variant_existing_file() {
+        let dir = std::env::temp_dir().join("grypht_test_av").join("existing.bin");
+        fs::create_dir_all(dir.parent().unwrap()).unwrap();
+        fs::write(&dir, b"test content").unwrap();
+
+        let validator = AdversarialValidator::new(None);
+        let result = validator.validate_variant(&dir);
+        assert!(result.is_ok());
+        let r = result.unwrap();
+        assert!(r.is_valid);
+        assert!(r.malicious_function_preserved);
+        assert!(r.errors.is_empty());
+
+        let _ = fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn test_validate_variant_nonexistent_file() {
+        let path = PathBuf::from("/tmp/grypht_test_av/nonexistent.bin");
+        let validator = AdversarialValidator::new(None);
+        let result = validator.validate_variant(&path);
+        assert!(result.is_err());
+        match result {
+            Err(HunterError::GanVariantInvalid(msg)) => {
+                assert!(msg.contains("Variant not found"));
+            }
+            _ => panic!("Expected GanVariantInvalid"),
+        }
+    }
+
+    #[test]
+    fn test_validate_variant_returns_execution_time() {
+        let dir = std::env::temp_dir().join("grypht_test_av_timing").join("timing.bin");
+        fs::create_dir_all(dir.parent().unwrap()).unwrap();
+        fs::write(&dir, b"data").unwrap();
+
+        let validator = AdversarialValidator::new(None);
+        let result = validator.validate_variant(&dir).unwrap();
+        assert!(result.execution_time_ms > 0);
+
+        let _ = fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn test_validate_batch_mixed_paths() {
+        let validator = AdversarialValidator::new(None);
+
+        let temp_dir = std::env::temp_dir().join("grypht_test_av_batch");
+        let existing1 = temp_dir.join("v1.bin");
+        let existing2 = temp_dir.join("v2.bin");
+        let nonexistent = temp_dir.join("v3.bin");
+
+        fs::create_dir_all(&temp_dir).unwrap();
+        fs::write(&existing1, b"a").unwrap();
+        fs::write(&existing2, b"b").unwrap();
+
+        let variants = vec![existing1.clone(), nonexistent, existing2.clone()];
+        let results = validator.validate_batch(&variants).unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results[0].is_valid);
+        assert!(results[1].is_valid);
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_validate_batch_all_nonexistent() {
+        let validator = AdversarialValidator::new(None);
+        let variants = vec![
+            PathBuf::from("/tmp/nope1.bin"),
+            PathBuf::from("/tmp/nope2.bin"),
+        ];
+        let results = validator.validate_batch(&variants).unwrap();
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn test_validate_batch_empty() {
+        let validator = AdversarialValidator::new(None);
+        let results = validator.validate_batch(&[]).unwrap();
+        assert!(results.is_empty());
+    }
+
+    #[test]
+    fn test_validate_variant_path_string_matches() {
+        let dir = std::env::temp_dir().join("grypht_test_av_path").join("match.bin");
+        fs::create_dir_all(dir.parent().unwrap()).unwrap();
+        fs::write(&dir, b"data").unwrap();
+
+        let validator = AdversarialValidator::new(None);
+        let result = validator.validate_variant(&dir).unwrap();
+        assert!(result.variant_path.contains("match.bin"));
+
+        let _ = fs::remove_dir_all(dir.parent().unwrap());
+    }
+}

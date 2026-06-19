@@ -118,3 +118,111 @@ impl FeatureExtractor {
         Ok(features)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_detect_format_pe() {
+        assert!(matches!(detect_format(b"MZ\x90\x00"), FileFormat::Pe));
+    }
+
+    #[test]
+    fn test_detect_format_elf() {
+        assert!(matches!(detect_format(b"\x7fELF\x02\x01\x01\x00"), FileFormat::Elf));
+    }
+
+    #[test]
+    fn test_detect_format_png() {
+        assert!(matches!(detect_format(b"\x89PNG\r\n\x1a\n"), FileFormat::Png));
+    }
+
+    #[test]
+    fn test_detect_format_jpeg() {
+        assert!(matches!(detect_format(b"\xff\xd8\xff\xe0"), FileFormat::Jpeg));
+    }
+
+    #[test]
+    fn test_detect_format_gif() {
+        assert!(matches!(detect_format(b"GIF89a\x01\x00"), FileFormat::Gif));
+    }
+
+    #[test]
+    fn test_detect_format_zip() {
+        assert!(matches!(detect_format(b"PK\x03\x04\x00\x00"), FileFormat::Zip));
+    }
+
+    #[test]
+    fn test_detect_format_pdf() {
+        assert!(matches!(detect_format(b"%PDF-1.4"), FileFormat::Pdf));
+    }
+
+    #[test]
+    fn test_detect_format_script_shebang() {
+        assert!(matches!(detect_format(b"#!/bin/bash\n"), FileFormat::Script));
+    }
+
+    #[test]
+    fn test_detect_format_unknown() {
+        assert!(matches!(detect_format(b"\x00\x01\x02\x03"), FileFormat::Unknown));
+    }
+
+    #[test]
+    fn test_detect_format_empty() {
+        assert!(matches!(detect_format(b""), FileFormat::Unknown));
+    }
+
+    #[test]
+    fn test_detect_format_mp4() {
+        assert!(matches!(detect_format(b"\x00\x00\x00\x00ftyp"), FileFormat::Mp4));
+    }
+
+    #[test]
+    fn test_detect_format_mp3() {
+        assert!(matches!(detect_format(b"ID3\x04\x00\x00\x00"), FileFormat::Mp3));
+    }
+
+    #[test]
+    fn test_extract_features_empty() {
+        let extractor = FeatureExtractor::new();
+        let features = extractor.extract_features_from_bytes(&[], FileFormat::Unknown).unwrap();
+        assert_eq!(features.len(), 512);
+        assert!((features[0]).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_extract_features_small_data() {
+        let extractor = FeatureExtractor::new();
+        let data = b"hello world";
+        let features = extractor.extract_features_from_bytes(data, FileFormat::Unknown).unwrap();
+        assert_eq!(features.len(), 512);
+        assert!((features[0] - 11.0).abs() < 1e-6);
+        assert!(features[1] > 0.0);
+    }
+
+    #[test]
+    fn test_extract_features_from_file_not_found() {
+        let extractor = FeatureExtractor::new();
+        let result = extractor.extract_features(Path::new("/tmp/nonexistent_file_grypht_test_xyz"));
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_feature_extractor_default() {
+        let extractor = FeatureExtractor::default();
+        let features = extractor.extract_features_from_bytes(b"test", FileFormat::Unknown).unwrap();
+        assert_eq!(features.len(), 512);
+    }
+
+    #[test]
+    fn test_detect_format_short_bytes() {
+        assert!(matches!(detect_format(b"ab"), FileFormat::Unknown));
+        assert!(matches!(detect_format(b"abc"), FileFormat::Unknown));
+    }
+
+    #[test]
+    fn test_detect_format_mp4_alt() {
+        assert!(matches!(detect_format(b"\x00\x00\x00\x1cftyp"), FileFormat::Mp4));
+    }
+}

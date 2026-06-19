@@ -32,3 +32,24 @@ pub enum MutationError {
     #[error("Configuration invalid: {0}")]
     ConfigInvalid(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_mutation_error_display() {
+        let err = MutationError::EquivalenceFailed("test".into());
+        assert!(err.to_string().contains("test"));
+        assert!(err.to_string().contains("Equivalence"));
+
+        let err = MutationError::AtomicReplaceFailed("write failed".into());
+        assert!(err.to_string().contains("write failed"));
+
+        let err = MutationError::BinaryTooLarge(999);
+        assert!(err.to_string().contains("999"));
+
+        let err = MutationError::IdleTimeout;
+        assert_eq!(err.to_string(), "Idle timeout");
+    }
+}

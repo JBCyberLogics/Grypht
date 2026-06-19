@@ -31,3 +31,24 @@ impl MonitorHandle {
         self.running
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_monitor_handle_new() {
+        let handle = MonitorHandle::new(100);
+        assert!(!handle.status());
+    }
+
+    #[test]
+    fn test_monitor_handle_start_stop() {
+        let mut handle = MonitorHandle::new(100);
+        assert!(!handle.status());
+        handle.start();
+        assert!(handle.status());
+        handle.stop();
+        assert!(!handle.status());
+    }
+}

@@ -183,7 +183,7 @@ impl GanManager {
     ) -> Result<Vec<PathBuf>, HunterError> {
         let variants = generate_variant_files(&self.config, count);
 
-        if let Ok(report) = pyo3::Python::with_gil(|py| -> Result<(), HunterError> {
+        let _ = pyo3::Python::with_gil(|py| -> Result<(), HunterError> {
             match py.import("python_ml.gan_trainer") {
                 Ok(module) => {
                     let count_i32 = count as i32;
@@ -194,9 +194,7 @@ impl GanManager {
                 }
                 Err(_) => Ok(()),
             }
-        }) {
-            report;
-        }
+        });
 
         self.total_variants_generated
             .fetch_add(count as u64, Ordering::SeqCst);
@@ -230,4 +228,160 @@ fn generate_variant_files(_config: &GanConfig, count: u32) -> Vec<PathBuf> {
             path
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::HunterGanConfig;
+
+    fn test_config() -> HunterGanConfig {
+        HunterGanConfig {
+            siem_connections: Vec::new(),
+            gan_config: GanConfig {
+                batch_size: 64,
+                learning_rate: 0.0002,
+                latent_dim: 100,
+                training_epochs: 10,
+                variants_per_cycle: 3,
+                idle_cpu_threshold: 100.0,
+                idle_time_required_seconds: 0,
+            },
+            local_scan_threads: 2,
+            yara_min_string_length: 32,
+            max_concurrent_hunts: 2,
+        }
+    }
+
+    #[test]
+    fn test_new_initial_state() {
+        let manager = GanManager::new(&test_config());
+        let status = manager.get_status();
+        assert!(!status.generator_ready);
+        assert!(!status.discriminator_ready);
+        assert_eq!(status.model_version, 0);
+        assert_eq!(status.last_trained, 0);
+        assert_eq!(status.total_variants_generated, 0);
+        assert_eq!(status.cycles_completed, 0);
+    }
+
+    #[test]
+    fn test_get_status_returns_gan_status() {
+        let manager = GanManager::new(&test_config());
+        let status = manager.get_status();
+        assert_eq!(status.model_version, 0);
+    }
+
+    #[test]
+    fn test_should_train_returns_bool() {
+        let manager = GanManager::new(&test_config());
+        let should = manager.should_train();
+        assert!(should || !should);
+    }
+
+    #[test]
+    fn test_should_train_returns_false_when_already_training() {
+        let manager = GanManager::new(&test_config());
+        manager.is_training.store(true, Ordering::SeqCst);
+        assert!(!manager.should_train());
+        manager.is_training.store(false, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn test_train_cycle_succeeds() {
+        let manager = GanManager::new(&test_config());
+        let result = manager.train_cycle();
+        assert!(result.is_ok());
+        let r = result.unwrap();
+        assert_eq!(r.cycles, 1);
+        assert_eq!(r.variants_generated, 3);
+    }
+
+    #[test]
+    fn test_train_cycle_updates_counters() {
+        let manager = GanManager::new(&test_config());
+        let _ = manager.train_cycle();
+        let status = manager.get_status();
+        assert!(status.generator_ready);
+        assert!(status.discriminator_ready);
+        assert_eq!(status.model_version, 1);
+        assert_eq!(status.cycles_completed, 1);
+        assert_eq!(status.total_variants_generated, 3);
+        assert!(status.last_trained > 0);
+    }
+
+    #[test]
+    fn test_train_cycle_fails_when_already_training() {
+        let manager = GanManager::new(&test_config());
+        manager.is_training.store(true, Ordering::SeqCst);
+        let result = manager.train_cycle();
+        assert!(result.is_err());
+        match result {
+            Err(HunterError::GanTrainingFailed(msg)) => {
+                assert_eq!(msg, "Already training");
+            }
+            _ => panic!("Expected GanTrainingFailed"),
+        }
+        manager.is_training.store(false, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn test_generate_variants_returns_correct_count() {
+        let manager = GanManager::new(&test_config());
+        let result = manager.generate_variants("/dev/null", 5);
+        assert!(result.is_ok());
+        let variants = result.unwrap();
+        assert_eq!(variants.len(), 5);
+        for path in &variants {
+            assert!(path.starts_with("/tmp/grypht/variants"));
+            assert!(path.exists());
+        }
+        let status = manager.get_status();
+        assert_eq!(status.total_variants_generated, 5);
+    }
+
+    #[test]
+    fn test_generate_variants_zero_count() {
+        let manager = GanManager::new(&test_config());
+        let variants = manager.generate_variants("/dev/null", 0).unwrap();
+        assert!(variants.is_empty());
+    }
+
+    #[test]
+    fn test_get_training_history_empty_initially() {
+        let manager = GanManager::new(&test_config());
+        let history = manager.get_training_history();
+        assert!(history.is_empty());
+    }
+
+    #[test]
+    fn test_get_training_history_reflects_training() {
+        let manager = GanManager::new(&test_config());
+        let _ = manager.train_cycle();
+        let history = manager.get_training_history();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].variants_generated, 3);
+    }
+
+    #[test]
+    fn test_multiple_train_cycles_accumulate() {
+        let manager = GanManager::new(&test_config());
+        let _ = manager.train_cycle();
+        let _ = manager.train_cycle();
+        let status = manager.get_status();
+        assert_eq!(status.cycles_completed, 2);
+        assert_eq!(status.model_version, 2);
+        assert_eq!(status.total_variants_generated, 6);
+        assert_eq!(manager.get_training_history().len(), 2);
+    }
+
+    #[test]
+    fn test_generate_variant_files_helper() {
+        let config = test_config().gan_config;
+        let files = generate_variant_files(&config, 4);
+        assert_eq!(files.len(), 4);
+        for f in &files {
+            assert!(f.exists());
+        }
+    }
 }

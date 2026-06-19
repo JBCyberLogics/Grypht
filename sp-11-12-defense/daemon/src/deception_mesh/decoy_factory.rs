@@ -85,3 +85,75 @@ impl DecoyFactory {
         (key, value)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_create_canary_contains_marker() {
+        let factory = DecoyFactory::new();
+        let data = factory.create_canary("test_canary").unwrap();
+        let text = String::from_utf8_lossy(&data);
+        assert!(text.contains("GRYPHT_CANARY_"));
+        assert!(text.len() >= 4096);
+        assert!(text.len() <= 65536 + 200);
+    }
+
+    #[test]
+    fn test_create_canary_different_names_different_markers() {
+        let factory = DecoyFactory::new();
+        let data1 = factory.create_canary("canary_a").unwrap();
+        let data2 = factory.create_canary("canary_b").unwrap();
+        assert_ne!(data1, data2);
+    }
+
+    #[test]
+    fn test_create_credential_blob_format() {
+        let factory = DecoyFactory::new();
+        let blob = factory.create_credential_blob("github.com", "git");
+        let text = String::from_utf8_lossy(&blob);
+        assert!(text.contains("github.com:"));
+        assert!(text.len() > 10);
+    }
+
+    #[test]
+    fn test_create_bogus_kerberos_tgt_size_range() {
+        let factory = DecoyFactory::new();
+        let blob = factory.create_bogus_kerberos_tgt("TEST.LOCAL", "testuser");
+        assert!(blob.len() >= 512);
+        assert!(blob.len() <= 4096);
+    }
+
+    #[test]
+    fn test_create_bogus_kerberos_tgt_magic_bytes() {
+        let factory = DecoyFactory::new();
+        let blob = factory.create_bogus_kerberos_tgt("TEST.LOCAL", "testuser");
+        let magic = b"GRYPHT_KRB_TGT";
+        assert_eq!(&blob[..magic.len()], magic);
+    }
+
+    #[test]
+    fn test_create_decoy_registry_entry_format() {
+        let factory = DecoyFactory::new();
+        let (key, value) = factory.create_decoy_registry_entry("TestService");
+        assert!(key.contains("TestService"));
+        assert!(key.starts_with("HKEY_LOCAL_MACHINE"));
+        assert!(value.starts_with("0x"));
+    }
+
+    #[test]
+    fn test_create_canary_empty_name() {
+        let factory = DecoyFactory::new();
+        let result = factory.create_canary("");
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_create_credential_blob_unique_password() {
+        let factory = DecoyFactory::new();
+        let blob1 = factory.create_credential_blob("svc1", "user");
+        let blob2 = factory.create_credential_blob("svc2", "user");
+        assert_ne!(blob1, blob2);
+    }
+}

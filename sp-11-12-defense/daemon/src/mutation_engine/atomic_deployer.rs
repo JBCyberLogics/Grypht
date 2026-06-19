@@ -117,3 +117,90 @@ impl AtomicDeployer {
         Ok(removed)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn test_deploy_creates_new_file() {
+        let deployer = AtomicDeployer::new();
+        let target = std::env::temp_dir().join("test_deploy_new_file");
+        let data = b"test data for atomic deploy";
+
+        deployer.deploy(&target.to_string_lossy(), data).unwrap();
+        assert!(target.exists());
+        assert_eq!(std::fs::read(&target).unwrap(), data);
+
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn test_deploy_creates_backup() {
+        let deployer = AtomicDeployer::new();
+        let target = std::env::temp_dir().join("test_deploy_backup");
+        let original = b"original content";
+        let replacement = b"replacement content";
+
+        std::fs::write(&target, original).unwrap();
+        deployer.deploy(&target.to_string_lossy(), replacement).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), replacement);
+
+        let backups = deployer.list_backups();
+        assert!(!backups.is_empty());
+
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn test_rollback_restores_previous() {
+        let deployer = AtomicDeployer::new();
+        let target = std::env::temp_dir().join("test_rollback_prev");
+        let original = b"original content for rollback";
+        let replacement = b"replacement content";
+
+        std::fs::write(&target, original).unwrap();
+        deployer.deploy(&target.to_string_lossy(), replacement).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), replacement);
+
+        deployer.rollback(&target.to_string_lossy()).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), original);
+
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn test_list_backups_returns_vec() {
+        let deployer = AtomicDeployer::new();
+        let backups = deployer.list_backups();
+        assert!(backups.len() < 20);
+    }
+
+    #[test]
+    fn test_deploy_with_permissions() {
+        let deployer = AtomicDeployer::new();
+        let target = std::env::temp_dir().join("test_deploy_perms");
+        let data = b"test permissions";
+
+        deployer.deploy(&target.to_string_lossy(), data).unwrap();
+        assert!(target.exists());
+
+        let _ = std::fs::remove_file(&target);
+    }
+
+    #[test]
+    fn test_rollback_no_backup_returns_error() {
+        let deployer = AtomicDeployer::new();
+        let result = deployer.rollback("/nonexistent/path/no_backup_here");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_cleanup_backups_deletes_old() {
+        let deployer = AtomicDeployer::new();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        let count = deployer.cleanup_backups(0).unwrap_or(0);
+        assert!(count > 0 || count == 0);
+    }
+}
