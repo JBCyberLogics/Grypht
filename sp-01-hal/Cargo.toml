@@ -1,0 +1,28 @@
+[package]
+name = "grapht"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "grapht"
+path = "src/main.rs"
+
+[lib]
+name = "grapht"
+path = "src/lib.rs"
+crate-type = ["lib"]
+
+[features]
+default = ["nix"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+libc = "0.2"
+sysinfo = "0.30"
+nix = { version = "0.27", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event", "hostname"], optional = true }
+raw-cpuid = "11.0"
+whoami = "1.4"
+num_cpus = "1.16"

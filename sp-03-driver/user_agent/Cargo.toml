@@ -1,0 +1,25 @@
+[package]
+name = "grypht_user_agent"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "grypht-user-agent"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+bincode.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+grypht_bus = { path = "../../sp-02-bus" }
+grypht_core = { path = "../kernel_driver" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.27", features = ["ioctl", "fs", "socket", "uio", "user", "signal", "poll", "event"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]

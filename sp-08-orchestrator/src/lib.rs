@@ -1,0 +1,21 @@
+pub mod config;
+pub mod error;
+pub mod event_ingestion;
+pub mod bayesian_fusion;
+pub mod verdict_engine;
+pub mod containment_dispatcher;
+pub mod state_manager;
+pub mod process_tree;
+pub mod threat_register;
+pub mod heartbeat_monitor;
+
+pub use config::OrchestratorConfig;
+pub use error::OrchestratorError;
+pub use event_ingestion::EventIngestion;
+pub use bayesian_fusion::{BayesianFusion, FusionResult};
+pub use verdict_engine::{VerdictEngine, Verdict, Thresholds};
+pub use containment_dispatcher::{ContainmentDispatcher, ContainmentResult, ContainmentAction};
+pub use state_manager::{StateManager, ProtectionStatus, UvmState, UvmScores, PendingAnalysis};
+pub use process_tree::{ProcessTree, ProcessInfo, TreeNode};
+pub use threat_register::{ThreatRegister, ThreatRecord, EventSummary};
+pub use heartbeat_monitor::{HeartbeatMonitor, ComponentHealth, ComponentStatus};

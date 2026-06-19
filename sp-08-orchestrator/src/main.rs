@@ -1,0 +1,266 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use tracing::{error, info, warn};
+use tracing_subscriber::EnvFilter;
+
+use grypht_orchestrator::{
+    BayesianFusion, ContainmentDispatcher, EventIngestion, HeartbeatMonitor,
+    OrchestratorConfig, ProcessTree, StateManager, ThreatRegister, Thresholds,
+    VerdictEngine,
+};
+use grypht_bus::{BusConfig, BusCore};
+
+#[tokio::main]
+async fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .json()
+        .init();
+
+    info!("Grypht Orchestrator Engine starting");
+
+    let cap_json = match std::fs::read_to_string("/var/lib/grypht/capability_map.json") {
+        Ok(s) => s,
+        Err(e) => {
+            warn!("Capability map not found: {}. Using defaults.", e);
+            String::new()
+        }
+    };
+
+    let config = match OrchestratorConfig::from_capability_map(&cap_json) {
+        Ok(c) => c,
+        Err(e) => {
+            error!("Config error: {}", e);
+            std::process::exit(1);
+        }
+    };
+
+    info!(
+        thread_pool = config.thread_pool_size,
+        buffer = config.event_buffer_capacity,
+        platform = config.platform,
+        "Orchestrator configured"
+    );
+
+    let bus_socket = std::env::var("GRYPHT_BUS_SOCKET");
+
+    let threat_register = Arc::new(ThreatRegister::new());
+    let process_tree = Arc::new(ProcessTree::new());
+    let state_manager = Arc::new(StateManager::new(
+        threat_register.clone(),
+        process_tree.clone(),
+    ));
+
+    let fusion = Arc::new(BayesianFusion::new(config.fusion_prior));
+    let thresholds = Thresholds {
+        critical: config.critical_threshold,
+        high: config.high_threshold,
+        medium: config.medium_threshold,
+    };
+    let verdict_engine = Arc::new(VerdictEngine::new(thresholds));
+    let heartbeat_monitor = Arc::new(HeartbeatMonitor::new());
+
+    heartbeat_monitor.register_component(2, "static_ai_engine".into(), 5);
+    heartbeat_monitor.register_component(3, "esca_engine".into(), 5);
+    heartbeat_monitor.register_component(4, "behavioral_engine".into(), 5);
+    heartbeat_monitor.register_component(5, "uvm_manager".into(), 5);
+    heartbeat_monitor.register_component(6, "orchestrator".into(), 5);
+    heartbeat_monitor.register_component(7, "threat_hunter".into(), 5);
+
+    if let Ok(socket_path) = bus_socket {
+        info!("Connecting to existing bus at {}", socket_path);
+
+        let dispatcher = Arc::new(ContainmentDispatcher::new_with_socket(&socket_path));
+
+        let ingestion = Arc::new(EventIngestion::new(
+            Arc::new(BusCore::new(BusConfig {
+                node_identity: "orchestrator".into(),
+                hardware_aes_ni: false,
+                hardware_sha_ni: false,
+                cpu_simd_level: 0,
+                cpu_core_count: config.thread_pool_size as u8,
+                ram_total_gb: 4.0,
+                tpm_available: false,
+                tpm_version: None,
+                max_message_size: 1024 * 1024,
+                max_connections: 64,
+                message_timeout_ms: 5000,
+                platform: config.platform.clone(),
+                session_key: [0u8; 32],
+            }).unwrap()),
+            fusion.clone(),
+            verdict_engine.clone(),
+            dispatcher.clone(),
+            state_manager.clone(),
+            heartbeat_monitor.clone(),
+            6,
+        ));
+
+        info!("Orchestrator initialized in client mode. Reading from bus.");
+        let ingestion = ingestion.clone();
+        let sock_path = socket_path.clone();
+        tokio::spawn(async move {
+            use tokio::io::AsyncReadExt;
+            use tokio::io::AsyncWriteExt;
+            use tokio::net::UnixStream;
+
+            let mut buf = Vec::new();
+            let mut stream = match UnixStream::connect(&sock_path).await {
+                Ok(s) => s,
+                Err(e) => { error!("Bus connect failed: {}", e); return; }
+            };
+
+            let reg_msg = bincode::serialize(&grypht_bus::Message::new(
+                grypht_bus::MessageType::Command, 6, 0, Vec::new(), Vec::new(),
+            )).unwrap();
+            let reg_len = (reg_msg.len() as u32).to_be_bytes();
+            if stream.write_all(&reg_len).await.is_err() || stream.write_all(&reg_msg).await.is_err() {
+                error!("Failed to register with bus");
+                return;
+            }
+            info!("Registered with bus as endpoint 6");
+
+            loop {
+                let mut length_buf = [0u8; 4];
+                match stream.read_exact(&mut length_buf).await {
+                    Ok(_) => {}
+                    Err(_) => {
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        stream = match UnixStream::connect(&sock_path).await {
+                            Ok(s) => s,
+                            Err(_) => continue,
+                        };
+                        let reg_msg = bincode::serialize(&grypht_bus::Message::new(
+                            grypht_bus::MessageType::Command, 6, 0, Vec::new(), Vec::new(),
+                        )).unwrap();
+                        let reg_len = (reg_msg.len() as u32).to_be_bytes();
+                        let _ = stream.write_all(&reg_len).await;
+                        let _ = stream.write_all(&reg_msg).await;
+                        continue;
+                    }
+                }
+                let length = u32::from_be_bytes(length_buf) as usize;
+                if length > 1024 * 1024 { continue; }
+                buf.resize(length, 0);
+                if stream.read_exact(&mut buf).await.is_err() { continue; }
+                if let Err(e) = ingestion.process_raw_message(&buf) {
+                    warn!("Event processing error: {}", e);
+                }
+            }
+        });
+
+        let hb = heartbeat_monitor.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let unhealthy = hb.get_unhealthy_components();
+                if !unhealthy.is_empty() {
+                    for comp in &unhealthy {
+                        warn!(
+                            endpoint = comp.endpoint_id,
+                            component = comp.component_name,
+                            status = ?comp.status,
+                            missed = comp.missed_heartbeats,
+                            "Unhealthy component detected"
+                        );
+                    }
+                }
+            }
+        });
+
+        tokio::signal::ctrl_c().await.ok();
+        info!("Orchestrator shutting down");
+    } else {
+        let bus_config = BusConfig {
+            node_identity: "orchestrator".into(),
+            hardware_aes_ni: false,
+            hardware_sha_ni: false,
+            cpu_simd_level: 0,
+            cpu_core_count: config.thread_pool_size as u8,
+            ram_total_gb: 4.0,
+            tpm_available: false,
+            tpm_version: None,
+            max_message_size: 1024 * 1024,
+            max_connections: 64,
+            message_timeout_ms: 5000,
+            platform: config.platform.clone(),
+            session_key: [0u8; 32],
+        };
+
+        let bus = match BusCore::new(bus_config) {
+            Ok(b) => Arc::new(b),
+            Err(e) => {
+                error!("Bus init failed: {}", e);
+                std::process::exit(1);
+            }
+        };
+
+        if let Err(e) = bus.initialize().await {
+            error!("Bus initialization failed: {}", e);
+            std::process::exit(1);
+        }
+
+        info!("Connected to bus as endpoint 6 (orchestrator)");
+
+        if let Err(e) = bus.start_ipc().await {
+            warn!("IPC start failed: {}", e);
+        }
+
+        let dispatcher = Arc::new(ContainmentDispatcher::new(bus.clone()));
+
+        let ingestion = Arc::new(EventIngestion::new(
+            bus.clone(),
+            fusion.clone(),
+            verdict_engine.clone(),
+            dispatcher.clone(),
+            state_manager.clone(),
+            heartbeat_monitor.clone(),
+            6,
+        ));
+
+        info!("Orchestrator initialized. All modules ready.");
+
+        let ingestion_handle = {
+            let ingestion = ingestion.clone();
+            tokio::spawn(async move {
+                if let Err(e) = ingestion.start().await {
+                    error!("Event ingestion stopped: {}", e);
+                }
+            })
+        };
+
+        let hb = heartbeat_monitor.clone();
+        let health_handle = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                let unhealthy = hb.get_unhealthy_components();
+                if !unhealthy.is_empty() {
+                    for comp in &unhealthy {
+                        warn!(
+                            endpoint = comp.endpoint_id,
+                            component = comp.component_name,
+                            status = ?comp.status,
+                            missed = comp.missed_heartbeats,
+                            "Unhealthy component detected"
+                        );
+                    }
+                }
+            }
+        });
+
+        tokio::select! {
+            _ = ingestion_handle => {}
+            _ = health_handle => {}
+            _ = tokio::signal::ctrl_c() => {
+                info!("Shutdown signal received");
+            }
+        }
+
+        info!("Orchestrator shutting down");
+        if let Err(e) = bus.shutdown().await {
+            warn!("Bus shutdown error: {}", e);
+        }
+    }
+    info!("Orchestrator stopped");
+}

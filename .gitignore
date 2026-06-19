@@ -1,0 +1,10 @@
+/target
+.cargo/
+.opencode/
+.planning/
+graphify-out/
+.idea/
+*.swp
+*~
+.DS_Store
+build-gui/

@@ -1,0 +1,48 @@
+{
+  "phase_2_analysis": {
+    "project": "Grypht Cognitive Security",
+    "phase": 2,
+    "name": "Analysis Layer — Threat Detection Engines",
+    "subprograms": ["SP-04", "SP-05", "SP-06", "SP-07"],
+    "build_order": ["SP-04", "SP-05", "SP-06", "SP-07"],
+    "can_build_parallel": true,
+    "dependencies": {
+      "SP-04": ["SP-01", "SP-02"],
+      "SP-05": ["SP-01", "SP-02"],
+      "SP-06": ["SP-01", "SP-02"],
+      "SP-07": ["SP-01", "SP-02"]
+    }
+  },
+  "sp_04_static_ai": {
+    "name": "Static AI Analysis Engine",
+    "crate_name": "grypht_static_ai",
+    "endpoint_id": 2,
+    "endpoint_name": "static_ai_engine",
+    "depends_on_sp01": true,
+    "depends_on_sp02": true
+  },
+  "sp_05_esca": {
+    "name": "Electromagnetic Side-Channel Analysis Engine",
+    "crate_name": "grypht_esca",
+    "endpoint_id": 3,
+    "endpoint_name": "esca_engine",
+    "depends_on_sp01": true,
+    "depends_on_sp02": true
+  },
+  "sp_06_behavioral": {
+    "name": "Behavioral Analysis Engine",
+    "crate_name": "grypht_behavioral",
+    "endpoint_id": 4,
+    "endpoint_name": "behavioral_engine",
+    "depends_on_sp01": true,
+    "depends_on_sp02": true
+  },
+  "sp_07_uvm": {
+    "name": "Micro-VM Manager",
+    "crate_name": "grypht_uvm",
+    "endpoint_id": 5,
+    "endpoint_name": "uvm_manager",
+    "depends_on_sp01": true,
+    "depends_on_sp02": true
+  }
+}
