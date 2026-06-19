@@ -90,15 +90,9 @@ async fn main() {
     };
 
     let config = if cap_json.is_empty() {
-        let default_cap = serde_json::json!({
-            "cpu_core_count": 4,
-            "ram_total_gb": 8.0,
-            "metadata": { "probe_id": "degraded-mode" },
-            "cpu": { "features": [] },
-            "tpm": { "present": false, "version": null },
-            "operating_system": { "name": std::env::consts::OS }
-        });
-        match grypht_bus::BusConfig::from_capability_map(&default_cap.to_string()) {
+        let probe_map = grapht::probe_all();
+        let probe_json = serde_json::to_string(&probe_map).unwrap();
+        match grypht_bus::BusConfig::from_capability_map(&probe_json) {
             Ok(cfg) => cfg,
             Err(e) => {
                 error!("Failed to create default config: {}", e);
