@@ -11,6 +11,7 @@ members = [
     "sp-07-uvm",
     "sp-08-orchestrator",
     "sp-09-10-hunter-gan",
+    "sp-11-12-defense",
 ]
 
 [workspace.package]

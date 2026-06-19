@@ -1,0 +1,9 @@
+pub mod decoy_factory;
+pub mod canary_deployer;
+pub mod credential_injector;
+pub mod kerberos_tgt_generator;
+pub mod registry_deployer;
+pub mod temporal_trap;
+pub mod rotation_scheduler;
+pub mod counter_exploitation;
+pub mod error;

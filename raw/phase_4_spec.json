@@ -1,0 +1,85 @@
+{
+  "phase_4_defense": {
+    "project": "Grypht Cognitive Security",
+    "phase": 4,
+    "name": "Autonomous Defense Layer",
+    "subprograms": ["SP-11-12"],
+    "description": "Continuous autonomous defense. Code mutation rewrites system binaries to invalidate attacker reconnaissance. Deception mesh deploys synthetic decoys to lure, detect, and counter-exploit adversaries. Both run continuously in the background with zero user intervention required.",
+    "build_order": ["SP-11-12"],
+    "dependencies": {
+      "SP-11-12": ["SP-01", "SP-02", "SP-03", "SP-07", "SP-08"]
+    }
+  },
+  "sp_11_12_defense": {
+    "name": "Code Mutation Engine & Deception Mesh Manager",
+    "status": "NOT_IMPLEMENTED",
+    "description": "Combined autonomous defense system. SP-11 continuously disassembles system binaries, applies semantic-preserving mutations, verifies equivalence in isolated uVMs, and atomically deploys mutated variants. SP-12 deploys canary files, fake credentials, bogus Kerberos tickets, decoy registry keys, and temporal traps throughout the system. Coordinates with SP-03 for hardware breakpoint registration. Captures attacker TTPs through counter-exploitation.",
+    "language": "Rust 2021",
+    "build_system": "Cargo workspace",
+    "crate_name": "grypht_defense",
+    "crate_type": ["bin", "rlib"],
+    "workspace_members": ["mutation_engine", "deception_mesh", "shared_core", "daemon"],
+    "depends_on_sp01": {
+      "purpose": "Reads capability map to configure mutation coverage percentage, mutation interval, protected file list, decoy count, decoy types, breakpoint rotation strategy, and idle detection thresholds.",
+      "required_fields": [
+        "cpu.logical_cores",
+        "cpu.features",
+        "memory.total_bytes",
+        "memory.available_bytes",
+        "storage.disks[].is_removable",
+        "storage.disks[].mount_point",
+        "operating_system.name",
+        "operating_system.kernel_version",
+        "network.interfaces",
+        "derived_feature_configuration.storage_performance_tier",
+        "derived_feature_configuration.power_profile",
+        "derived_feature_configuration.security_level"
+      ]
+    },
+    "depends_on_sp02": {
+      "endpoints": [
+        {"id": 9, "name": "mutation_engine", "component": "SP-11"},
+        {"id": 10, "name": "deception_mesh", "component": "SP-12"}
+      ]
+    },
+    "depends_on_sp03": {
+      "purpose": "Deception mesh sends canary memory addresses to SP-03 kernel driver via SP-08 for hardware breakpoint registration."
+    },
+    "depends_on_sp07": {
+      "purpose": "Mutation engine validates mutated binaries by executing them in isolated uVMs via SP-07."
+    },
+    "shared_core": {
+      "config": {
+        "file": "shared_core/src/config.rs",
+        "struct": "DefenseConfig",
+        "method": "from_capability_map(cap: &CapabilityMap) -> Result<Self, DefenseError>"
+      }
+    },
+    "sp11_mutation_engine": {
+      "modules": [
+        "mutation_orchestrator",
+        "disassembler",
+        "mutator",
+        "equivalence_verifier",
+        "atomic_deployer",
+        "error"
+      ]
+    },
+    "sp12_deception_mesh": {
+      "modules": [
+        "decoy_factory",
+        "canary_deployer",
+        "credential_injector",
+        "kerberos_tgt_generator",
+        "registry_deployer",
+        "temporal_trap",
+        "rotation_scheduler",
+        "counter_exploitation",
+        "error"
+      ]
+    },
+    "daemon_entry_point": {
+      "file": "daemon/src/main.rs"
+    }
+  }
+}

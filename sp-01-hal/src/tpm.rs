@@ -17,7 +17,6 @@ pub fn collect(log: &mut ProbeLog) -> Tpm {
     let present = tpm0_exists || tpmrm0_exists;
 
     let (version, manufacturer, spec_version) = if present {
-        
         read_sysfs_tpm_caps()
     } else {
         (None, None, None)

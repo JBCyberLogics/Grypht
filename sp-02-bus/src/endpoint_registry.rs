@@ -39,7 +39,6 @@ impl Default for EndpointRegistry {
 
 impl EndpointRegistry {
     pub fn new() -> Self {
-        
         EndpointRegistry {
             next_id: AtomicU32::new(1),
             endpoints: DashMap::new(),
