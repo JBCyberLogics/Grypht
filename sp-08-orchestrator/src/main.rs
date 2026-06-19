@@ -118,6 +118,9 @@ async fn main() {
                 }
             };
 
+            let (mut reader, mut writer) = stream.into_split();
+
+            // Initial registration
             let reg_msg = bincode::serialize(&grypht_bus::Message::new(
                 grypht_bus::MessageType::Command,
                 6,
@@ -127,17 +130,30 @@ async fn main() {
             ))
             .unwrap();
             let reg_len = (reg_msg.len() as u32).to_be_bytes();
-            if stream.write_all(&reg_len).await.is_err()
-                || stream.write_all(&reg_msg).await.is_err()
+            if writer.write_all(&reg_len).await.is_err()
+                || writer.write_all(&reg_msg).await.is_err()
             {
                 error!("Failed to register with bus");
                 return;
             }
             info!("Registered with bus as endpoint 6");
 
+            // Set up response channel for bus request handling
+            let (resp_tx, mut resp_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+            ingestion.set_response_tx(resp_tx);
+
+            // Writer task: drains response channel and writes to bus
+            tokio::spawn(async move {
+                while let Some(data) = resp_rx.recv().await {
+                    if writer.write_all(&data).await.is_err() {
+                        break;
+                    }
+                }
+            });
+
             loop {
                 let mut length_buf = [0u8; 4];
-                match stream.read_exact(&mut length_buf).await {
+                match reader.read_exact(&mut length_buf).await {
                     Ok(_) => {}
                     Err(_) => {
                         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -145,7 +161,11 @@ async fn main() {
                             Ok(s) => s,
                             Err(_) => continue,
                         };
-                        let reg_msg = bincode::serialize(&grypht_bus::Message::new(
+                        let (new_r, mut new_w) = stream.into_split();
+                        reader = new_r;
+
+                        // Register with bus
+                        let reg = bincode::serialize(&grypht_bus::Message::new(
                             grypht_bus::MessageType::Command,
                             6,
                             0,
@@ -153,9 +173,23 @@ async fn main() {
                             Vec::new(),
                         ))
                         .unwrap();
-                        let reg_len = (reg_msg.len() as u32).to_be_bytes();
-                        let _ = stream.write_all(&reg_len).await;
-                        let _ = stream.write_all(&reg_msg).await;
+                        let l = (reg.len() as u32).to_be_bytes();
+                        if tokio::io::AsyncWriteExt::write_all(&mut new_w, &l).await.is_err() {
+                            continue;
+                        }
+                        if tokio::io::AsyncWriteExt::write_all(&mut new_w, &reg).await.is_err() {
+                            continue;
+                        }
+                        // Spawn writer task for response forwarding
+                        let (new_tx2, mut new_rx2): (tokio::sync::mpsc::UnboundedSender<Vec<u8>>, _) = tokio::sync::mpsc::unbounded_channel();
+                        tokio::spawn(async move {
+                            while let Some(data) = new_rx2.recv().await {
+                                if tokio::io::AsyncWriteExt::write_all(&mut new_w, &data).await.is_err() {
+                                    break;
+                                }
+                            }
+                        });
+                        ingestion.set_response_tx(new_tx2);
                         continue;
                     }
                 }
@@ -164,7 +198,7 @@ async fn main() {
                     continue;
                 }
                 buf.resize(length, 0);
-                if stream.read_exact(&mut buf).await.is_err() {
+                if reader.read_exact(&mut buf).await.is_err() {
                     continue;
                 }
                 if let Err(e) = ingestion.process_raw_message(&buf) {

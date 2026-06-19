@@ -15,6 +15,7 @@ use crate::bayesian_fusion::BayesianFusion;
 use crate::containment_dispatcher::ContainmentDispatcher;
 use crate::error::OrchestratorError;
 use crate::heartbeat_monitor::HeartbeatMonitor;
+use crate::request_handler::RequestHandler;
 use crate::state_manager::StateManager;
 use crate::threat_register::ThreatRecord;
 use crate::verdict_engine::{Verdict, VerdictEngine};
@@ -116,8 +117,10 @@ pub struct EventIngestion {
     dispatcher: Arc<ContainmentDispatcher>,
     state_manager: Arc<StateManager>,
     heartbeat_monitor: Arc<HeartbeatMonitor>,
+    request_handler: Arc<RequestHandler>,
     dedup_cache: Arc<RwLock<LruCache<(u32, u64), Instant>>>,
     endpoint_id: u32,
+    response_tx: Arc<parking_lot::Mutex<Option<tokio::sync::mpsc::UnboundedSender<Vec<u8>>>>>,
 }
 
 impl EventIngestion {
@@ -130,6 +133,10 @@ impl EventIngestion {
         heartbeat_monitor: Arc<HeartbeatMonitor>,
         endpoint_id: u32,
     ) -> Self {
+        let request_handler = Arc::new(RequestHandler::new(
+            state_manager.clone(),
+            heartbeat_monitor.clone(),
+        ));
         EventIngestion {
             bus,
             fusion,
@@ -137,11 +144,17 @@ impl EventIngestion {
             dispatcher,
             state_manager,
             heartbeat_monitor,
+            request_handler,
             dedup_cache: Arc::new(RwLock::new(LruCache::new(
                 std::num::NonZeroUsize::new(100_000).unwrap(),
             ))),
             endpoint_id,
+            response_tx: Arc::new(parking_lot::Mutex::new(None)),
         }
+    }
+
+    pub fn set_response_tx(&self, tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>) {
+        *self.response_tx.lock() = Some(tx);
     }
 
     pub async fn start(&self) -> Result<(), OrchestratorError> {
@@ -231,6 +244,34 @@ impl EventIngestion {
             }
             MessageType::Request => {
                 info!("Received request from endpoint {}", msg.header.sender_id);
+                if let Ok(json_body) = serde_json::from_slice::<serde_json::Value>(&msg.payload) {
+                    let request_type = json_body.get("type").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let params = json_body.get("params").cloned().unwrap_or(serde_json::Value::Null);
+                    let response_value = self.request_handler.handle_request(request_type, &params);
+                    let response_bytes = serde_json::to_vec(&response_value)
+                        .map_err(|e| OrchestratorError::ConfigError(e.to_string()))?;
+
+                    let response_msg = Message::new(
+                        MessageType::Response,
+                        self.endpoint_id,
+                        msg.header.sender_id,
+                        response_bytes,
+                        Vec::new(),
+                    );
+
+                    if let Ok(msg_bytes) = response_msg.to_bytes() {
+                        let tx_opt = self.response_tx.lock().clone();
+                        if let Some(tx) = tx_opt {
+                            let len = (msg_bytes.len() as u32).to_be_bytes();
+                            let mut framed = Vec::with_capacity(4 + msg_bytes.len());
+                            framed.extend_from_slice(&len);
+                            framed.extend_from_slice(&msg_bytes);
+                            let _ = tx.send(framed);
+                        } else {
+                            let _ = self.bus.send(msg.header.sender_id, msg_bytes).await;
+                        }
+                    }
+                }
                 Ok(())
             }
             MessageType::Command => {
