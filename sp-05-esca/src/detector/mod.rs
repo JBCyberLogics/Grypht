@@ -62,7 +62,11 @@ impl EscaDetector {
         let kurtosis_score = (kurtosis / 10.0).min(1.0);
         let chi_score = (chi_sq / 50.0).min(1.0);
 
-        0.3 * energy_score + 0.25 * entropy_score + 0.15 * skew_score + 0.1 * kurtosis_score + 0.2 * chi_score
+        0.3 * energy_score
+            + 0.25 * entropy_score
+            + 0.15 * skew_score
+            + 0.1 * kurtosis_score
+            + 0.2 * chi_score
     }
 
     fn classify(&self, score: f32) -> EscaThreat {

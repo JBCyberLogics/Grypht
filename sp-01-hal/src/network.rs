@@ -90,11 +90,16 @@ fn get_interface_addrs(ifname: &str) -> (Vec<String>, Vec<String>) {
                     libc::AF_INET => {
                         let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
                         let octets = u32::from_be(sin.sin_addr.s_addr).to_be_bytes();
-                        ipv4.push(format!("{}.{}.{}.{}", octets[0], octets[1], octets[2], octets[3]));
+                        ipv4.push(format!(
+                            "{}.{}.{}.{}",
+                            octets[0], octets[1], octets[2], octets[3]
+                        ));
                     }
                     libc::AF_INET6 => {
                         let sin6 = &*(ifa.ifa_addr as *const libc::sockaddr_in6);
-                        let segments: Vec<String> = sin6.sin6_addr.s6_addr
+                        let segments: Vec<String> = sin6
+                            .sin6_addr
+                            .s6_addr
                             .chunks(2)
                             .map(|c| format!("{:02x}{:02x}", c[0] as u16, c[1] as u16))
                             .collect();

@@ -33,10 +33,7 @@ pub fn collect(log: &mut ProbeLog) -> Gpu {
                     continue;
                 }
 
-                let pcie_address = entry
-                    .file_name()
-                    .to_string_lossy()
-                    .replace('_', ":");
+                let pcie_address = entry.file_name().to_string_lossy().replace('_', ":");
 
                 let vendor = read_pci_id(entry.path().join("vendor"));
                 let device_id = read_pci_id(entry.path().join("device"));

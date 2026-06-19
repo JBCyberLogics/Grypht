@@ -3,6 +3,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tracing::{error, info};
 
+use grapht::CapabilityMap;
 use grypht_core::core::config::CoreConfig;
 use grypht_core::core::integrity_guard::IntegrityGuard;
 use grypht_core::platform;
@@ -51,7 +52,14 @@ impl KernelSubsystems {
         let ipc = platform::IpcChannel::new();
         let integrity = IntegrityGuard::new([0u8; 48]);
 
-        let _ = platform::ModuleLifecycle::init(config, &file_filter, &process_monitor, &breakpoint_mgr, &ipc, &integrity);
+        let _ = platform::ModuleLifecycle::init(
+            config,
+            &file_filter,
+            &process_monitor,
+            &breakpoint_mgr,
+            &ipc,
+            &integrity,
+        );
 
         KernelSubsystems {
             file_filter,
@@ -64,17 +72,18 @@ impl KernelSubsystems {
 }
 
 fn load_config() -> CoreConfig {
-    let cap_paths = [
-        "/var/lib/grypht/capability_map.json",
-        "capability_map.json",
-    ];
+    let cap_paths = ["/var/lib/grypht/capability_map.json", "capability_map.json"];
 
     for path in &cap_paths {
         if let Ok(json) = std::fs::read_to_string(path) {
-            match CoreConfig::from_capability_json(&json) {
-                Ok(cfg) => {
-                    info!("Loaded configuration from {}", path);
-                    return cfg;
+            match serde_json::from_str::<CapabilityMap>(&json) {
+                Ok(cap) => {
+                    info!("Loaded capability map from {}", path);
+                    info!(
+                        "System: {} cores, {:.1} GB RAM, {}",
+                        cap.cpu_core_count, cap.ram_total_gb, cap.cpu.model_name
+                    );
+                    return CoreConfig::from_capability_map(&cap);
                 }
                 Err(e) => {
                     error!("Failed to parse {}: {}", path, e);
@@ -139,8 +148,10 @@ async fn read_relay(mut reader: tokio::net::unix::OwnedReadHalf) {
         }
         match grypht_bus::Message::from_bytes(&buf) {
             Ok(msg) => {
-                info!("Received message from bus: type={:?}, sender={}",
-                    msg.header.message_type, msg.header.sender_id);
+                info!(
+                    "Received message from bus: type={:?}, sender={}",
+                    msg.header.message_type, msg.header.sender_id
+                );
             }
             Err(e) => {
                 error!("Failed to deserialize message: {}", e);
@@ -149,11 +160,19 @@ async fn read_relay(mut reader: tokio::net::unix::OwnedReadHalf) {
     }
 }
 
-async fn write_relay(_writer: tokio::net::unix::OwnedWriteHalf) {
+async fn write_relay(mut writer: tokio::net::unix::OwnedWriteHalf) {
     loop {
         tokio::time::sleep(Duration::from_secs(5)).await;
-        info!("User agent heartbeat — kernel subsystems active");
+        let heartbeat = grypht_bus::Message::heartbeat(1);
+        if let Ok(bytes) = heartbeat.to_bytes() {
+            let mut framed = Vec::with_capacity(4 + bytes.len());
+            framed.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+            framed.extend_from_slice(&bytes);
+            if writer.write_all(&framed).await.is_err() {
+                info!("Write relay ended (connection closed)");
+                return;
+            }
+            info!("Sent heartbeat to bus as endpoint 1");
+        }
     }
 }
-
-

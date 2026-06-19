@@ -1,5 +1,5 @@
-use std::os::unix::net::UnixStream;
 use std::io::Write;
+use std::os::unix::net::UnixStream;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -27,31 +27,31 @@ impl EscaBusClient {
     }
 
     pub fn connect(&mut self) -> Result<(), EscaError> {
-        let stream = UnixStream::connect(&self.bus_path)
+        let stream = UnixStream::connect(&self.bus_path).map_err(|_| EscaError::BusDisconnected)?;
+        stream
+            .set_write_timeout(Some(Duration::from_secs(2)))
             .map_err(|_| EscaError::BusDisconnected)?;
-        stream.set_write_timeout(Some(Duration::from_secs(2)))
-            .map_err(|_| EscaError::BusDisconnected)?;
-        stream.set_write_timeout(Some(Duration::from_secs(2)))
+        stream
+            .set_write_timeout(Some(Duration::from_secs(2)))
             .map_err(|_| EscaError::BusDisconnected)?;
         self.stream = Some(stream);
         Ok(())
     }
 
     fn send_message(&mut self, msg: &Message) -> Result<(), EscaError> {
-        let bytes = msg.to_bytes()
-            .map_err(|_| EscaError::BusDisconnected)?;
+        let bytes = msg.to_bytes().map_err(|_| EscaError::BusDisconnected)?;
         let len = bytes.len() as u32;
         let header = len.to_be_bytes();
 
-        let stream = self.stream.as_mut()
-            .ok_or(EscaError::BusDisconnected)?;
+        let stream = self.stream.as_mut().ok_or(EscaError::BusDisconnected)?;
 
-        stream.write_all(&header)
+        stream
+            .write_all(&header)
             .map_err(|_| EscaError::BusDisconnected)?;
-        stream.write_all(&bytes)
+        stream
+            .write_all(&bytes)
             .map_err(|_| EscaError::BusDisconnected)?;
-        stream.flush()
-            .map_err(|_| EscaError::BusDisconnected)?;
+        stream.flush().map_err(|_| EscaError::BusDisconnected)?;
         Ok(())
     }
 
@@ -88,8 +88,7 @@ impl EscaBusClient {
             verdict: verdict_str.to_string(),
         };
 
-        let payload_bytes = bincode::serialize(&payload)
-            .map_err(|_| EscaError::BusDisconnected)?;
+        let payload_bytes = bincode::serialize(&payload).map_err(|_| EscaError::BusDisconnected)?;
 
         let msg = Message::new(
             MessageType::Event,

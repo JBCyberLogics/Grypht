@@ -33,6 +33,12 @@ pub struct SiemConnector {
     clients: HashMap<String, Client>,
 }
 
+impl Default for SiemConnector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl SiemConnector {
     pub fn new() -> Self {
         SiemConnector {
@@ -91,11 +97,15 @@ impl SiemConnector {
     }
 
     pub fn query_splunk(&self, _query: &SiemQuery) -> Result<Vec<CorrelatedEvent>, HunterError> {
-        let conn = self.connections.iter().find(|c| {
-            matches!(c.platform, crate::config::SiemPlatform::Splunk)
-        }).ok_or_else(|| HunterError::SiemConnectionFailed("No Splunk connection".into()))?;
+        let conn = self
+            .connections
+            .iter()
+            .find(|c| matches!(c.platform, crate::config::SiemPlatform::Splunk))
+            .ok_or_else(|| HunterError::SiemConnectionFailed("No Splunk connection".into()))?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not found".into()))?;
 
         let url = format!("{}/services/search/jobs", conn.url.trim_end_matches('/'));
@@ -103,7 +113,10 @@ impl SiemConnector {
             .post(&url)
             .header("Authorization", format!("Bearer {}", conn.api_key))
             .form(&[
-                ("search", format!("search {}", _query.search_terms.join(" "))),
+                (
+                    "search",
+                    format!("search {}", _query.search_terms.join(" ")),
+                ),
                 ("earliest_time", format!("-{}h", _query.time_range_hours)),
                 ("latest_time", "now".into()),
             ])
@@ -114,11 +127,17 @@ impl SiemConnector {
     }
 
     pub fn query_elastic(&self, _query: &SiemQuery) -> Result<Vec<CorrelatedEvent>, HunterError> {
-        let conn = self.connections.iter().find(|c| {
-            matches!(c.platform, crate::config::SiemPlatform::Elasticsearch)
-        }).ok_or_else(|| HunterError::SiemConnectionFailed("No Elasticsearch connection".into()))?;
+        let conn = self
+            .connections
+            .iter()
+            .find(|c| matches!(c.platform, crate::config::SiemPlatform::Elasticsearch))
+            .ok_or_else(|| {
+                HunterError::SiemConnectionFailed("No Elasticsearch connection".into())
+            })?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not found".into()))?;
 
         let url = format!("{}/{}/_search", conn.url.trim_end_matches('/'), "_all");
@@ -135,7 +154,10 @@ impl SiemConnector {
 
         let _resp: reqwest::blocking::Response = client
             .post(&url)
-            .header("Authorization", format!("ApiKey {}:{}", conn.api_key, conn.api_secret))
+            .header(
+                "Authorization",
+                format!("ApiKey {}:{}", conn.api_key, conn.api_secret),
+            )
             .json(&body)
             .send()
             .map_err(|e: reqwest::Error| HunterError::SiemConnectionFailed(e.to_string()))?;
@@ -144,11 +166,15 @@ impl SiemConnector {
     }
 
     pub fn query_sentinel(&self, _query: &SiemQuery) -> Result<Vec<CorrelatedEvent>, HunterError> {
-        let conn = self.connections.iter().find(|c| {
-            matches!(c.platform, crate::config::SiemPlatform::MicrosoftSentinel)
-        }).ok_or_else(|| HunterError::SiemConnectionFailed("No Sentinel connection".into()))?;
+        let conn = self
+            .connections
+            .iter()
+            .find(|c| matches!(c.platform, crate::config::SiemPlatform::MicrosoftSentinel))
+            .ok_or_else(|| HunterError::SiemConnectionFailed("No Sentinel connection".into()))?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not found".into()))?;
 
         let url = format!("{}/v1/query", conn.url.trim_end_matches('/'));
@@ -162,15 +188,25 @@ impl SiemConnector {
         Ok(Vec::new())
     }
 
-    pub fn query_crowdstrike(&self, _query: &SiemQuery) -> Result<Vec<CorrelatedEvent>, HunterError> {
-        let conn = self.connections.iter().find(|c| {
-            matches!(c.platform, crate::config::SiemPlatform::CrowdStrikeFalcon)
-        }).ok_or_else(|| HunterError::SiemConnectionFailed("No CrowdStrike connection".into()))?;
+    pub fn query_crowdstrike(
+        &self,
+        _query: &SiemQuery,
+    ) -> Result<Vec<CorrelatedEvent>, HunterError> {
+        let conn = self
+            .connections
+            .iter()
+            .find(|c| matches!(c.platform, crate::config::SiemPlatform::CrowdStrikeFalcon))
+            .ok_or_else(|| HunterError::SiemConnectionFailed("No CrowdStrike connection".into()))?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not found".into()))?;
 
-        let url = format!("{}/detects/queries/detects/v1", conn.url.trim_end_matches('/'));
+        let url = format!(
+            "{}/detects/queries/detects/v1",
+            conn.url.trim_end_matches('/')
+        );
         let _resp: reqwest::blocking::Response = client
             .get(&url)
             .header("Authorization", format!("Bearer {}", conn.api_key))
@@ -181,12 +217,19 @@ impl SiemConnector {
         Ok(Vec::new())
     }
 
-    pub fn query_sentinelone(&self, _query: &SiemQuery) -> Result<Vec<CorrelatedEvent>, HunterError> {
-        let conn = self.connections.iter().find(|c| {
-            matches!(c.platform, crate::config::SiemPlatform::SentinelOne)
-        }).ok_or_else(|| HunterError::SiemConnectionFailed("No SentinelOne connection".into()))?;
+    pub fn query_sentinelone(
+        &self,
+        _query: &SiemQuery,
+    ) -> Result<Vec<CorrelatedEvent>, HunterError> {
+        let conn = self
+            .connections
+            .iter()
+            .find(|c| matches!(c.platform, crate::config::SiemPlatform::SentinelOne))
+            .ok_or_else(|| HunterError::SiemConnectionFailed("No SentinelOne connection".into()))?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not found".into()))?;
 
         let url = format!("{}/web/api/v2.1/threats", conn.url.trim_end_matches('/'));
@@ -201,11 +244,15 @@ impl SiemConnector {
     }
 
     pub fn test_connection(&self, connection_id: &str) -> Result<bool, HunterError> {
-        let conn = self.connections.iter()
+        let conn = self
+            .connections
+            .iter()
             .find(|c| c.id == connection_id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Connection not found".into()))?;
 
-        let client: &Client = self.clients.get(&conn.id)
+        let client: &Client = self
+            .clients
+            .get(&conn.id)
             .ok_or_else(|| HunterError::SiemConnectionFailed("Client not initialized".into()))?;
 
         let resp: reqwest::blocking::Response = client

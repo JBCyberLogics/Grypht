@@ -49,14 +49,16 @@ impl BehavioralProfile {
 
     pub fn risk_score(&self) -> f64 {
         let unusual_patterns = [
-            59, 61, 62, 82, 101, 231, 256, 257, 272, 273, 274, 275,
-            322, 329, 200, 201, 202, 203, 298, 299, 300, 248, 249,
+            59, 61, 62, 82, 101, 231, 256, 257, 272, 273, 274, 275, 322, 329, 200, 201, 202, 203,
+            298, 299, 300, 248, 249,
         ];
         let total: u64 = self.syscall_counts.values().sum();
         if total == 0 {
             return 0.0;
         }
-        let unusual: u64 = self.syscall_counts.iter()
+        let unusual: u64 = self
+            .syscall_counts
+            .iter()
             .filter(|(k, _)| unusual_patterns.contains(k))
             .map(|(_, v)| v)
             .sum();
@@ -76,7 +78,9 @@ impl BehavioralProfile {
             0.0
         };
 
-        let max_hist = self.anomaly_history.iter()
+        let max_hist = self
+            .anomaly_history
+            .iter()
             .map(|(_, s)| s)
             .copied()
             .fold(0.0, f64::max);

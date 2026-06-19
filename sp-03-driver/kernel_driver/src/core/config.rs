@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 impl Default for CoreConfig {
     fn default() -> Self {
@@ -47,48 +46,31 @@ pub struct CoreConfig {
 }
 
 impl CoreConfig {
-    pub fn from_capability_json(json: &str) -> Result<Self, String> {
-        let root: Value =
-            serde_json::from_str(json).map_err(|e| format!("JSON parse error: {}", e))?;
-
-        let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4) as u32;
-        let ram_total_bytes = root["memory"]["total_bytes"].as_u64().unwrap_or(8_589_934_592);
-        let tpm_present = root["tpm"]["present"].as_bool().unwrap_or(false);
-        let tpm_version = root["tpm"]["version"].as_str().map(String::from);
-        let kernel_version = root["operating_system"]["kernel_version"]
-            .as_str()
-            .unwrap_or("unknown")
-            .to_string();
-
-        let drv = &root["derived_feature_configuration"];
-        let security_level = drv["security_level"].as_str().unwrap_or("Low").to_string();
-        let storage_tier = drv["storage_performance_tier"]
-            .as_str()
-            .unwrap_or("SSD_Standard")
-            .to_string();
-        let power_mode = drv["power_profile"].as_str().unwrap_or("Desktop").to_string();
-
-        let power_obj = &root["power"];
-        let _has_battery = power_obj["has_battery"].as_bool().unwrap_or(false);
-        let ac_power = power_obj["ac_power_connected"].as_bool().unwrap_or(true);
-        let battery_percent = power_obj["batteries"]
-            .as_array()
-            .and_then(|b| b.first())
-            .and_then(|b| b["capacity_percent"].as_f64())
-            .map(|p| p as u8)
+    pub fn from_capability_map(cap: &grapht::CapabilityMap) -> Self {
+        let security_level = cap.derived_feature_configuration.security_level.clone();
+        let storage_tier = cap
+            .derived_feature_configuration
+            .storage_performance_tier
+            .clone();
+        let power_mode = cap.derived_feature_configuration.power_profile.clone();
+        let battery_percent = cap
+            .power
+            .batteries
+            .first()
+            .map(|b| b.capacity_percent as u8)
             .unwrap_or(100);
 
-        Ok(CoreConfig {
-            kernel_version,
-            cpu_core_count: cpu_core_count.min(255) as u8,
-            ram_total_bytes,
-            tpm_present,
-            tpm_version,
+        CoreConfig {
+            kernel_version: cap.operating_system.kernel_version.clone(),
+            cpu_core_count: cap.cpu_core_count.min(255) as u8,
+            ram_total_bytes: cap.memory.total_bytes,
+            tpm_present: cap.tpm.present,
+            tpm_version: cap.tpm.version.clone(),
             security_level,
             storage_tier,
             power_mode,
             battery_percent,
-            ac_power,
+            ac_power: cap.power.ac_power_connected,
             event_ring_buffer_pages: 64,
             breakpoint_rotation_interval_us: 1000,
             integrity_check_interval_seconds: 60,
@@ -96,6 +78,12 @@ impl CoreConfig {
             max_hardware_breakpoints: 4,
             canary_file_count: 20,
             removable_media_monitoring: true,
-        })
+        }
+    }
+
+    pub fn from_capability_json(json: &str) -> Result<Self, String> {
+        let cap: grapht::CapabilityMap =
+            serde_json::from_str(json).map_err(|e| format!("JSON parse error: {}", e))?;
+        Ok(Self::from_capability_map(&cap))
     }
 }

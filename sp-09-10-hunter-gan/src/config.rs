@@ -66,8 +66,8 @@ impl HunterGanConfig {
             });
         }
 
-        let root: Value = serde_json::from_str(cap_json)
-            .map_err(|e| HunterError::ConfigError(e.to_string()))?;
+        let root: Value =
+            serde_json::from_str(cap_json).map_err(|e| HunterError::ConfigError(e.to_string()))?;
 
         let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4) as u8;
         let _ram_total_gb = root["ram_total_gb"].as_f64().unwrap_or(4.0);
@@ -112,7 +112,9 @@ impl HunterGanConfig {
             training_epochs: root["gan"]["training_epochs"].as_u64().unwrap_or(100) as u32,
             variants_per_cycle: root["gan"]["variants_per_cycle"].as_u64().unwrap_or(50) as u32,
             idle_cpu_threshold: root["gan"]["idle_cpu_threshold"].as_f64().unwrap_or(10.0),
-            idle_time_required_seconds: root["gan"]["idle_time_required_seconds"].as_u64().unwrap_or(300) as u32,
+            idle_time_required_seconds: root["gan"]["idle_time_required_seconds"]
+                .as_u64()
+                .unwrap_or(300) as u32,
         };
 
         let local_scan_threads = (cpu_core_count / 2).max(1).min(8) as u8;

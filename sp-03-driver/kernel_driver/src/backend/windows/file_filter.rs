@@ -24,10 +24,7 @@ impl FileFilter {
         info!("Initializing Windows minifilter file filter (altitude 370000)");
 
         let mut reg: ntapi::ntrtl::UNICODE_STRING = ntapi::ntrtl::UNICODE_STRING::default();
-        let altitude_wide: Vec<u16> = "370000"
-            .encode_utf16()
-            .chain(std::iter::once(0))
-            .collect();
+        let altitude_wide: Vec<u16> = "370000".encode_utf16().chain(std::iter::once(0)).collect();
         unsafe {
             ntapi::ntrtl::RtlInitUnicodeString(
                 &mut reg as *mut ntapi::ntrtl::UNICODE_STRING,
@@ -88,9 +85,12 @@ struct FltRegistration {
     file_context_allocate: Option<unsafe extern "system" fn()>,
     file_context_cleanup: Option<unsafe extern "system" fn()>,
     filter_unload: Option<unsafe extern "system" fn(u32) -> i32>,
-    instance_setup: Option<unsafe extern "system" fn(isize, isize, u32, isize, isize, *const std::ffi::c_void) -> i32>,
+    instance_setup: Option<
+        unsafe extern "system" fn(isize, isize, u32, isize, isize, *const std::ffi::c_void) -> i32,
+    >,
     instance_query_teardown: Option<unsafe extern "system" fn() -> i32>,
-    instance_teardown_start: Option<unsafe extern "system" fn(isize, isize, u32, isize, isize, *const std::ffi::c_void)>,
+    instance_teardown_start:
+        Option<unsafe extern "system" fn(isize, isize, u32, isize, isize, *const std::ffi::c_void)>,
     instance_teardown_complete: Option<unsafe extern "system" fn()>,
     generate_file_name: Option<unsafe extern "system" fn() -> i32>,
     normalize_name_component: Option<unsafe extern "system" fn() -> i32>,
@@ -99,11 +99,15 @@ struct FltRegistration {
     normalize_name_component_ex: Option<unsafe extern "system" fn() -> i32>,
     section_notification: Option<unsafe extern "system" fn() -> i32>,
     operation_registration: *const FltOperationRegistration,
-    connect_port: Option<unsafe extern "system" fn(isize, *mut std::ffi::c_void, u32, *mut std::ffi::c_void) -> i32>,
+    connect_port: Option<
+        unsafe extern "system" fn(isize, *mut std::ffi::c_void, u32, *mut std::ffi::c_void) -> i32,
+    >,
     disconnect_port: Option<unsafe extern "system" fn(*mut std::ffi::c_void)>,
     supported_contexts: *const std::ffi::c_void,
-    pre_operation: Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void) -> i32>,
-    post_operation: Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, u32) -> i32>,
+    pre_operation:
+        Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void) -> i32>,
+    post_operation:
+        Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, u32) -> i32>,
     reserved: usize,
     volume_notification: Option<unsafe extern "system" fn()>,
 }
@@ -145,8 +149,10 @@ impl Default for FltRegistration {
 struct FltOperationRegistration {
     major_function: u8,
     flags: u8,
-    pre_operation: Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void) -> i32>,
-    post_operation: Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, u32) -> i32>,
+    pre_operation:
+        Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void) -> i32>,
+    post_operation:
+        Option<unsafe extern "system" fn(*mut std::ffi::c_void, *mut std::ffi::c_void, u32) -> i32>,
     reserved: *const std::ffi::c_void,
 }
 
@@ -206,65 +212,82 @@ unsafe extern "system" fn unload_callback(_flags: u32) -> i32 {
 }
 
 unsafe extern "system" fn instance_setup_callback(
-    _flt: isize, _instance: isize, _reason: u32,
-    _volume: isize, _filter: isize, _context: *const std::ffi::c_void,
+    _flt: isize,
+    _instance: isize,
+    _reason: u32,
+    _volume: isize,
+    _filter: isize,
+    _context: *const std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn instance_teardown_callback(
-    _flt: isize, _instance: isize, _reason: u32,
-    _volume: isize, _filter: isize, _context: *const std::ffi::c_void,
+    _flt: isize,
+    _instance: isize,
+    _reason: u32,
+    _volume: isize,
+    _filter: isize,
+    _context: *const std::ffi::c_void,
 ) {
 }
 
 unsafe extern "system" fn connect_port_callback(
-    _port: isize, _notify: *mut std::ffi::c_void,
-    _notify_size: u32, _context: *mut std::ffi::c_void,
+    _port: isize,
+    _notify: *mut std::ffi::c_void,
+    _notify_size: u32,
+    _context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn pre_operation_callback(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn post_operation_callback(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
     _flags: u32,
 ) -> i32 {
     -1i32
 }
 
 unsafe extern "system" fn pre_create(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn pre_read(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn pre_write(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }
 
 unsafe extern "system" fn post_cleanup(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
     _flags: u32,
 ) -> i32 {
     -1i32
 }
 
 unsafe extern "system" fn pre_set_info(
-    _cb_data: *mut std::ffi::c_void, _completion_context: *mut std::ffi::c_void,
+    _cb_data: *mut std::ffi::c_void,
+    _completion_context: *mut std::ffi::c_void,
 ) -> i32 {
     0
 }

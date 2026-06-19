@@ -1,5 +1,11 @@
 use thiserror::Error;
 
+impl From<pyo3::PyErr> for HunterError {
+    fn from(e: pyo3::PyErr) -> Self {
+        HunterError::PythonError(e.to_string())
+    }
+}
+
 #[derive(Debug, Clone, Error)]
 pub enum HunterError {
     #[error("YARA rule generation failed: {0}")]

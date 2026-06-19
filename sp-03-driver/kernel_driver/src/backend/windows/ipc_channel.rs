@@ -52,7 +52,11 @@ impl IpcChannel {
     }
 
     pub fn send_event(&self, data: &[u8]) -> Result<(), CoreError> {
-        let port = self.port_handle.lock().unwrap().ok_or(CoreError::NotInitialized)?;
+        let port = self
+            .port_handle
+            .lock()
+            .unwrap()
+            .ok_or(CoreError::NotInitialized)?;
 
         let mut reply_buf = [0u8; 256];
         let mut reply_len: u32 = 0;

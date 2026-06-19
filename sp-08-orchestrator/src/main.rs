@@ -4,17 +4,18 @@ use std::time::Duration;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use grypht_orchestrator::{
-    BayesianFusion, ContainmentDispatcher, EventIngestion, HeartbeatMonitor,
-    OrchestratorConfig, ProcessTree, StateManager, ThreatRegister, Thresholds,
-    VerdictEngine,
-};
 use grypht_bus::{BusConfig, BusCore};
+use grypht_orchestrator::{
+    BayesianFusion, ContainmentDispatcher, EventIngestion, HeartbeatMonitor, OrchestratorConfig,
+    ProcessTree, StateManager, ThreatRegister, Thresholds, VerdictEngine,
+};
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .json()
         .init();
 
@@ -74,21 +75,24 @@ async fn main() {
         let dispatcher = Arc::new(ContainmentDispatcher::new_with_socket(&socket_path));
 
         let ingestion = Arc::new(EventIngestion::new(
-            Arc::new(BusCore::new(BusConfig {
-                node_identity: "orchestrator".into(),
-                hardware_aes_ni: false,
-                hardware_sha_ni: false,
-                cpu_simd_level: 0,
-                cpu_core_count: config.thread_pool_size as u8,
-                ram_total_gb: 4.0,
-                tpm_available: false,
-                tpm_version: None,
-                max_message_size: 1024 * 1024,
-                max_connections: 64,
-                message_timeout_ms: 5000,
-                platform: config.platform.clone(),
-                session_key: [0u8; 32],
-            }).unwrap()),
+            Arc::new(
+                BusCore::new(BusConfig {
+                    node_identity: "orchestrator".into(),
+                    hardware_aes_ni: false,
+                    hardware_sha_ni: false,
+                    cpu_simd_level: 0,
+                    cpu_core_count: config.thread_pool_size as u8,
+                    ram_total_gb: 4.0,
+                    tpm_available: false,
+                    tpm_version: None,
+                    max_message_size: 1024 * 1024,
+                    max_connections: 64,
+                    message_timeout_ms: 5000,
+                    platform: config.platform.clone(),
+                    session_key: [0u8; 32],
+                })
+                .unwrap(),
+            ),
             fusion.clone(),
             verdict_engine.clone(),
             dispatcher.clone(),
@@ -108,14 +112,24 @@ async fn main() {
             let mut buf = Vec::new();
             let mut stream = match UnixStream::connect(&sock_path).await {
                 Ok(s) => s,
-                Err(e) => { error!("Bus connect failed: {}", e); return; }
+                Err(e) => {
+                    error!("Bus connect failed: {}", e);
+                    return;
+                }
             };
 
             let reg_msg = bincode::serialize(&grypht_bus::Message::new(
-                grypht_bus::MessageType::Command, 6, 0, Vec::new(), Vec::new(),
-            )).unwrap();
+                grypht_bus::MessageType::Command,
+                6,
+                0,
+                Vec::new(),
+                Vec::new(),
+            ))
+            .unwrap();
             let reg_len = (reg_msg.len() as u32).to_be_bytes();
-            if stream.write_all(&reg_len).await.is_err() || stream.write_all(&reg_msg).await.is_err() {
+            if stream.write_all(&reg_len).await.is_err()
+                || stream.write_all(&reg_msg).await.is_err()
+            {
                 error!("Failed to register with bus");
                 return;
             }
@@ -132,8 +146,13 @@ async fn main() {
                             Err(_) => continue,
                         };
                         let reg_msg = bincode::serialize(&grypht_bus::Message::new(
-                            grypht_bus::MessageType::Command, 6, 0, Vec::new(), Vec::new(),
-                        )).unwrap();
+                            grypht_bus::MessageType::Command,
+                            6,
+                            0,
+                            Vec::new(),
+                            Vec::new(),
+                        ))
+                        .unwrap();
                         let reg_len = (reg_msg.len() as u32).to_be_bytes();
                         let _ = stream.write_all(&reg_len).await;
                         let _ = stream.write_all(&reg_msg).await;
@@ -141,9 +160,13 @@ async fn main() {
                     }
                 }
                 let length = u32::from_be_bytes(length_buf) as usize;
-                if length > 1024 * 1024 { continue; }
+                if length > 1024 * 1024 {
+                    continue;
+                }
                 buf.resize(length, 0);
-                if stream.read_exact(&mut buf).await.is_err() { continue; }
+                if stream.read_exact(&mut buf).await.is_err() {
+                    continue;
+                }
                 if let Err(e) = ingestion.process_raw_message(&buf) {
                     warn!("Event processing error: {}", e);
                 }

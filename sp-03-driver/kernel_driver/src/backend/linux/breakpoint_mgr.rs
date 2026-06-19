@@ -27,6 +27,12 @@ pub struct BreakpointManager {
     active: AtomicBool,
 }
 
+impl Default for BreakpointManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BreakpointManager {
     pub fn new() -> Self {
         BreakpointManager {
@@ -55,7 +61,9 @@ impl BreakpointManager {
     pub fn shutdown(&self) {
         let mut fds = self.fds.lock().unwrap();
         for &fd in fds.iter() {
-            unsafe { libc::close(fd); }
+            unsafe {
+                libc::close(fd);
+            }
         }
         fds.clear();
         self.active.store(false, Ordering::Relaxed);

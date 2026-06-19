@@ -5,15 +5,17 @@ const ENDPOINT_NAME: &str = "uvm_manager";
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use grypht_uvm::UvmConfig;
-use grypht_uvm::UvmBusClient;
-use grypht_uvm::VmPool;
 use grypht_uvm::ExecutionManager;
+use grypht_uvm::UvmBusClient;
+use grypht_uvm::UvmConfig;
+use grypht_uvm::VmPool;
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .json()
         .init();
 
@@ -35,7 +37,8 @@ async fn main() {
         }
     };
 
-    let bus_path = std::env::var("GRYPHT_BUS_SOCKET").unwrap_or_else(|_| "/var/run/grypht/bus.sock".to_string());
+    let bus_path = std::env::var("GRYPHT_BUS_SOCKET")
+        .unwrap_or_else(|_| "/var/run/grypht/bus.sock".to_string());
     let mut bus_client = UvmBusClient::new(&bus_path, 5);
     match bus_client.connect() {
         Ok(()) => info!("Connected to bus as endpoint 5"),
@@ -54,7 +57,10 @@ async fn main() {
     };
 
     let exec_mgr = ExecutionManager::new(&config);
-    info!("Execution manager ready, max concurrent: {}", config.max_concurrent_executions);
+    info!(
+        "Execution manager ready, max concurrent: {}",
+        config.max_concurrent_executions
+    );
 
     info!("UVM Manager ready. Listening for analysis requests.");
 

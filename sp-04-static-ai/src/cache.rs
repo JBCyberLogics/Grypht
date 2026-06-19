@@ -44,10 +44,13 @@ impl AnalysisCache {
             if map.len() >= self.max_entries {
                 map.clear();
             }
-            map.insert(hash, CacheEntry {
-                result,
-                inserted_at: Instant::now(),
-            });
+            map.insert(
+                hash,
+                CacheEntry {
+                    result,
+                    inserted_at: Instant::now(),
+                },
+            );
         }
     }
 

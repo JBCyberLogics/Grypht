@@ -6,7 +6,7 @@ use tokio::sync::RwLock;
 use crate::certificate_manager::CertificateManager;
 use crate::config::BusConfig;
 use crate::crypto_engine::CryptoEngine;
-use crate::endpoint_registry::{EndpointRegistry, Endpoint, EndpointId, EndpointStatus};
+use crate::endpoint_registry::{Endpoint, EndpointId, EndpointRegistry, EndpointStatus};
 use crate::error::BusError;
 use crate::message::{Message, MessageReceipt, MessageType};
 use crate::message_router::MessageRouter;
@@ -66,7 +66,11 @@ impl BusCore {
             (10, "deception_mesh", "SP-12 Deception mesh manager"),
             (11, "dashboard", "SP-13 User interface dashboard"),
             (12, "cli_controller", "SP-14 Command-line interface"),
-            (13, "installer_updater", "SP-15 Installer and update manager"),
+            (
+                13,
+                "installer_updater",
+                "SP-15 Installer and update manager",
+            ),
         ];
 
         for (id, name, desc) in &predefined {
@@ -90,7 +94,11 @@ impl BusCore {
         Ok(())
     }
 
-    pub async fn send(&self, target: EndpointId, payload: Vec<u8>) -> Result<MessageReceipt, BusError> {
+    pub async fn send(
+        &self,
+        target: EndpointId,
+        payload: Vec<u8>,
+    ) -> Result<MessageReceipt, BusError> {
         if !self.initialized.load(Ordering::SeqCst) {
             return Err(BusError::NotInitialized);
         }
@@ -120,7 +128,11 @@ impl BusCore {
         }
     }
 
-    pub async fn receive(&self, endpoint: EndpointId, timeout_ms: u64) -> Result<Message, BusError> {
+    pub async fn receive(
+        &self,
+        endpoint: EndpointId,
+        timeout_ms: u64,
+    ) -> Result<Message, BusError> {
         if !self.initialized.load(Ordering::SeqCst) {
             return Err(BusError::NotInitialized);
         }
@@ -167,11 +179,7 @@ impl BusCore {
     }
 
     pub async fn start_ipc(&self) -> Result<(), BusError> {
-        let ipc = PlatformIpc::new(
-            &self.config,
-            self.router.clone(),
-            6,
-        );
+        let ipc = PlatformIpc::new(&self.config, self.router.clone(), 6);
         ipc.start().await
     }
 

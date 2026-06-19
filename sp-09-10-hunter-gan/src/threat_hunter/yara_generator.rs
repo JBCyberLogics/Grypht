@@ -50,7 +50,10 @@ impl YaraGenerator {
         Ok(vec![rule])
     }
 
-    pub fn generate_from_behavior(&self, syscall_trace: &str) -> Result<Vec<YaraRule>, HunterError> {
+    pub fn generate_from_behavior(
+        &self,
+        syscall_trace: &str,
+    ) -> Result<Vec<YaraRule>, HunterError> {
         let rule = YaraRule {
             rule_name: format!("behavior_{}", &syscall_trace[..syscall_trace.len().min(32)]),
             description: "Auto-generated rule from syscall trace".into(),
@@ -67,11 +70,14 @@ impl YaraGenerator {
         Ok(vec![rule])
     }
 
-    pub fn generate_from_network(&self, c2_addresses: &[String]) -> Result<Vec<YaraRule>, HunterError> {
+    pub fn generate_from_network(
+        &self,
+        c2_addresses: &[String],
+    ) -> Result<Vec<YaraRule>, HunterError> {
         let rules: Vec<YaraRule> = c2_addresses
             .iter()
             .map(|addr| YaraRule {
-                rule_name: format!("c2_{}", addr.replace('.', "_").replace(':', "_")),
+                rule_name: format!("c2_{}", addr.replace(['.', ':'], "_")),
                 description: format!("C2 indicator for: {}", addr),
                 strings: vec![YaraString {
                     identifier: "$c2".into(),

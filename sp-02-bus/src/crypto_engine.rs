@@ -19,7 +19,7 @@ pub struct CryptoEngine {
 impl CryptoEngine {
     pub fn new(config: &BusConfig) -> Result<Self, BusError> {
         let signing_key = SigningKey::random(&mut OsRng);
-        let verifying_key = signing_key.verifying_key().clone();
+        let verifying_key = *signing_key.verifying_key();
         Ok(CryptoEngine {
             session_key: config.session_key,
             signing_key,
@@ -27,7 +27,11 @@ impl CryptoEngine {
         })
     }
 
-    pub fn encrypt_message(&self, data: &[u8], _recipient_public: &[u8]) -> Result<Vec<u8>, BusError> {
+    pub fn encrypt_message(
+        &self,
+        data: &[u8],
+        _recipient_public: &[u8],
+    ) -> Result<Vec<u8>, BusError> {
         let key = aes_gcm::aead::generic_array::GenericArray::from_slice(&self.session_key);
         let cipher = Aes256Gcm::new(key);
         let mut nonce_bytes = [0u8; 12];

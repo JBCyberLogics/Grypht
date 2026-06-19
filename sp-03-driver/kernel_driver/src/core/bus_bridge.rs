@@ -1,24 +1,17 @@
-use serde::{Deserialize, Serialize};
 use crc32fast::Hasher;
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
-pub enum BridgeMessageType {
-    Event,
-    Command,
-    Ack,
-    Error,
-}
+use grypht_bus::MessageType;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BridgeEnvelope {
-    pub message_type: BridgeMessageType,
+    pub message_type: MessageType,
     #[serde(with = "serde_bytes")]
     pub payload: Vec<u8>,
     pub crc32: u32,
 }
 
 impl BridgeEnvelope {
-    pub fn new(message_type: BridgeMessageType, payload: Vec<u8>) -> Self {
+    pub fn new(message_type: MessageType, payload: Vec<u8>) -> Self {
         let mut hasher = Hasher::new();
         hasher.update(&payload);
         let crc32 = hasher.finalize();
@@ -34,5 +27,16 @@ impl BridgeEnvelope {
         let mut hasher = Hasher::new();
         hasher.update(&self.payload);
         hasher.finalize() == self.crc32
+    }
+
+    pub fn to_bus_message(&self) -> Result<grypht_bus::Message, bincode::Error> {
+        let bytes = bincode::serialize(self)?;
+        Ok(grypht_bus::Message::new(
+            self.message_type,
+            1,
+            0,
+            bytes,
+            Vec::new(),
+        ))
     }
 }

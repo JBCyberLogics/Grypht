@@ -38,6 +38,12 @@ pub struct ProcessMonitor {
     known_pids: DashSet<u32>,
 }
 
+impl Default for ProcessMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProcessMonitor {
     pub fn new() -> Self {
         ProcessMonitor {
@@ -48,11 +54,10 @@ impl ProcessMonitor {
     pub fn scan() -> Result<Vec<ProcessInfo>, BehavioralError> {
         let mut processes = Vec::new();
         let proc_dir = Path::new("/proc");
-        for entry in fs::read_dir(proc_dir)
-            .map_err(|e| BehavioralError::MonitorInitFailed(e.to_string()))?
+        for entry in
+            fs::read_dir(proc_dir).map_err(|e| BehavioralError::MonitorInitFailed(e.to_string()))?
         {
-            let entry = entry
-                .map_err(|e| BehavioralError::MonitorInitFailed(e.to_string()))?;
+            let entry = entry.map_err(|e| BehavioralError::MonitorInitFailed(e.to_string()))?;
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
             let pid: u32 = match name_str.parse() {
@@ -68,12 +73,12 @@ impl ProcessMonitor {
 
     fn read_process_info(pid: u32) -> Result<ProcessInfo, BehavioralError> {
         let stat_path = format!("/proc/{}/stat", pid);
-        let stat_content = fs::read_to_string(&stat_path)
-            .map_err(|_| BehavioralError::ProcessNotFound(pid))?;
+        let stat_content =
+            fs::read_to_string(&stat_path).map_err(|_| BehavioralError::ProcessNotFound(pid))?;
 
         let status_path = format!("/proc/{}/status", pid);
-        let status_content = fs::read_to_string(&status_path)
-            .map_err(|_| BehavioralError::ProcessNotFound(pid))?;
+        let status_content =
+            fs::read_to_string(&status_path).map_err(|_| BehavioralError::ProcessNotFound(pid))?;
 
         let cmdline_path = format!("/proc/{}/cmdline", pid);
         let cmdline_content = fs::read_to_string(&cmdline_path).unwrap_or_default();

@@ -29,7 +29,10 @@ fn instr_length_x86(code: &[u8], offset: usize) -> usize {
         if b == 0x0f && offset + 1 < code.len() {
             if code[offset + 1] >= 0x80 && code[offset + 1] <= 0x8f {
                 6
-            } else if code[offset + 1] == 0xa3 || code[offset + 1] == 0xab || code[offset + 1] == 0xb9 {
+            } else if code[offset + 1] == 0xa3
+                || code[offset + 1] == 0xab
+                || code[offset + 1] == 0xb9
+            {
                 3
             } else {
                 2
@@ -41,19 +44,19 @@ fn instr_length_x86(code: &[u8], offset: usize) -> usize {
         2
     } else if b == 0xfe || b == 0xff {
         2
-    } else if b >= 0x50 && b <= 0x5f {
+    } else if (0x50..=0x5f).contains(&b) {
         1
     } else if b == 0x68 || b == 0x6a {
         2
     } else if b == 0xcc || b == 0xc3 || b == 0xcb || b == 0xca || b == 0xc2 {
         1
-    } else if b >= 0x70 && b <= 0x7f {
+    } else if (0x70..=0x7f).contains(&b) {
         2
     } else if b == 0x8d || b == 0x8b || b == 0x89 {
         3
     } else if b == 0xba || b == 0xb8 || b == 0xb9 {
         5
-    } else if b >= 0xb0 && b <= 0xb7 {
+    } else if (0xb0..=0xb7).contains(&b) {
         2
     } else if b == 0x9c || b == 0x9d {
         1
@@ -63,8 +66,10 @@ fn instr_length_x86(code: &[u8], offset: usize) -> usize {
 }
 
 fn is_branch_x86(b: u8) -> bool {
-    matches!(b, 0xe8 | 0xe9 | 0xeb | 0xc3 | 0xc2 | 0xca | 0xcb | 0xcc | 0xc9 | 0xcf)
-        || (b >= 0x70 && b <= 0x7f)
+    matches!(
+        b,
+        0xe8 | 0xe9 | 0xeb | 0xc3 | 0xc2 | 0xca | 0xcb | 0xcc | 0xc9 | 0xcf
+    ) || (0x70..=0x7f).contains(&b)
         || b == 0xe3
         || b == 0xff
 }
@@ -116,7 +121,7 @@ fn extract_cfg_x86(code: &[u8]) -> Result<CfgFeatures, StaticAIError> {
             if next_offset < code.len() {
                 basic_block_starts.push(next_offset);
             }
-            if len >= 2 && next_offset + 1 <= code.len() {
+            if len >= 2 && next_offset < code.len() {
                 let target_rel = match len {
                     5 => {
                         let rel = i32::from_le_bytes([
@@ -180,7 +185,7 @@ fn extract_cfg_arm(code: &[u8]) -> Result<CfgFeatures, StaticAIError> {
     let mut branch_count = 0u32;
     let mut call_count = 0u32;
     let mut indirect_calls = 0u32;
-while offset + 4 <= code.len() {
+    while offset + 4 <= code.len() {
         let word = u32::from_le_bytes([
             code[offset],
             code[offset + 1],

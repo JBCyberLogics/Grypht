@@ -56,7 +56,11 @@ impl LocalScanner {
         }
     }
 
-    pub fn scan(&self, rules: &[YaraRule], root_paths: &[&str]) -> Result<Vec<ScanMatch>, HunterError> {
+    pub fn scan(
+        &self,
+        rules: &[YaraRule],
+        root_paths: &[&str],
+    ) -> Result<Vec<ScanMatch>, HunterError> {
         let started = Instant::now();
         {
             let mut sa = self.started_at.lock().unwrap();
@@ -105,7 +109,7 @@ impl LocalScanner {
                 let mut path_matches = Vec::new();
                 for (rule_idx, rule) in rules.iter().enumerate() {
                     for (str_idx, s) in rule.strings.iter().enumerate() {
-                        let ac2 = AhoCorasick::new(&[s.pattern_bytes.as_slice()]).ok()?;
+                        let ac2 = AhoCorasick::new([s.pattern_bytes.as_slice()]).ok()?;
                         for m in ac2.find_iter(&content) {
                             matches_found.fetch_add(1, Ordering::SeqCst);
                             path_matches.push(ScanMatch {

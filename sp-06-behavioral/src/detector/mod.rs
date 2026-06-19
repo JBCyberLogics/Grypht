@@ -52,10 +52,15 @@ impl AnomalyScorer {
             indicators.push(format!("High memory usage: {} kB", profile.peak_memory));
         }
         if profile.network_connections > 50 {
-            indicators.push(format!("Excessive network connections: {}", profile.network_connections));
+            indicators.push(format!(
+                "Excessive network connections: {}",
+                profile.network_connections
+            ));
         }
         let unusual = [59, 61, 62, 82, 101, 231, 256, 257, 322, 329];
-        let found_unusual: Vec<u64> = profile.syscall_counts.keys()
+        let found_unusual: Vec<u64> = profile
+            .syscall_counts
+            .keys()
             .filter(|k| unusual.contains(k))
             .copied()
             .collect();

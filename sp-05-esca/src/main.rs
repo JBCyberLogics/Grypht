@@ -3,12 +3,16 @@ use std::time::Duration;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
-use grypht_esca::{EscaConfig, EscaBusClient, EscaDetector, SamplerConfig, SignalProcessor, create_sampler};
+use grypht_esca::{
+    create_sampler, EscaBusClient, EscaConfig, EscaDetector, SamplerConfig, SignalProcessor,
+};
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .json()
         .init();
 
@@ -33,7 +37,9 @@ async fn main() {
     info!(
         endpoint_name = config.endpoint_name,
         "ESCA configured: {}Hz FFT window {} channels {}",
-        config.sampling_rate, config.fft_window_size, config.channels
+        config.sampling_rate,
+        config.fft_window_size,
+        config.channels
     );
 
     let sampler_config = SamplerConfig {
@@ -76,31 +82,25 @@ async fn main() {
 
     loop {
         match sampler.next_sample() {
-            Ok(samples) => {
-                match signal_processor.process(&samples) {
-                    Ok(features) => {
-                        let (threat_score, threat) = detector.analyze(&features);
-                        let verdict_str = format!("{:?}", threat);
+            Ok(samples) => match signal_processor.process(&samples) {
+                Ok(features) => {
+                    let (threat_score, threat) = detector.analyze(&features);
+                    let verdict_str = format!("{:?}", threat);
 
-                        if threat_score > config.threshold_benign {
-                            info!(
-                                threat_score = threat_score,
-                                verdict = verdict_str,
-                                energy = features.spectral_energy,
-                                freq = features.dominant_freq,
-                                "ESCA detection result"
-                            );
+                    if threat_score > config.threshold_benign {
+                        info!(
+                            threat_score = threat_score,
+                            verdict = verdict_str,
+                            energy = features.spectral_energy,
+                            freq = features.dominant_freq,
+                            "ESCA detection result"
+                        );
 
-                            let _ = bus_client.publish_result(
-                                &features,
-                                threat_score,
-                                &verdict_str,
-                            );
-                        }
+                        let _ = bus_client.publish_result(&features, threat_score, &verdict_str);
                     }
-                    Err(e) => warn!("Signal processing failed: {}", e),
                 }
-            }
+                Err(e) => warn!("Signal processing failed: {}", e),
+            },
             Err(e) => {
                 warn!("Sample acquisition failed: {}", e);
             }

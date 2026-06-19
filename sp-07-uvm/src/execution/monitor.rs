@@ -24,6 +24,12 @@ pub struct Monitor {
     timeouts: DashMap<Uuid, Duration>,
 }
 
+impl Default for Monitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Monitor {
     pub fn new() -> Self {
         Monitor {

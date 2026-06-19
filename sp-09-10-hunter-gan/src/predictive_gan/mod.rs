@@ -1,18 +1,21 @@
-pub mod gan_manager;
 pub mod adversarial_validator;
+pub mod gan_manager;
 pub mod gap_reporter;
+
+pub use adversarial_validator::AdversarialValidator;
+pub use gan_manager::{GanManager, GanStatus, TrainingResult};
+pub use gap_reporter::{DetectionTestResult, GapReporter};
 
 use grypht_bus::message::Message;
 use tokio::sync::mpsc;
 
 use crate::config::HunterGanConfig;
 use crate::error::HunterError;
-use gan_manager::{GanManager, GanStatus, TrainingResult};
 
 pub struct PredictiveGan {
-    config: HunterGanConfig,
-    bus_tx: Option<mpsc::Sender<Message>>,
-    manager: GanManager,
+    pub config: HunterGanConfig,
+    pub bus_tx: Option<mpsc::Sender<Message>>,
+    pub manager: GanManager,
 }
 
 impl PredictiveGan {

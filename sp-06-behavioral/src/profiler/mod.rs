@@ -2,13 +2,13 @@ pub mod behavioral_profile;
 
 use std::time::Duration;
 
-use dashmap::DashMap;
 use chrono::Utc;
+use dashmap::DashMap;
 
 pub use behavioral_profile::BehavioralProfile;
 
-use crate::monitor::process_monitor::ProcessEvent;
 use crate::error::BehavioralError;
+use crate::monitor::process_monitor::ProcessEvent;
 
 pub struct Profiler {
     profiles: DashMap<u32, BehavioralProfile>,
@@ -26,9 +26,10 @@ impl Profiler {
     }
 
     pub fn update(&self, pid: u32, event: &ProcessEvent) -> Result<(), BehavioralError> {
-        let mut entry = self.profiles.entry(pid).or_insert_with(|| {
-            BehavioralProfile::new(pid, &event.name)
-        });
+        let mut entry = self
+            .profiles
+            .entry(pid)
+            .or_insert_with(|| BehavioralProfile::new(pid, &event.name));
         entry.last_seen = Utc::now();
         if self.profiles.len() > self.max_profiles {
             self.prune_old();
@@ -41,9 +42,11 @@ impl Profiler {
     }
 
     pub fn prune_old(&self) {
-        let cutoff = Utc::now() - chrono::Duration::from_std(self.retention)
-            .unwrap_or(chrono::Duration::hours(24));
-        let to_remove: Vec<u32> = self.profiles.iter()
+        let cutoff = Utc::now()
+            - chrono::Duration::from_std(self.retention).unwrap_or(chrono::Duration::hours(24));
+        let to_remove: Vec<u32> = self
+            .profiles
+            .iter()
             .filter(|r| r.last_seen < cutoff)
             .map(|r| r.pid)
             .collect();

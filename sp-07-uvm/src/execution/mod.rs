@@ -36,7 +36,9 @@ impl ExecutionManager {
 
     pub fn submit(&self, file_path: &Path) -> Result<Uuid, UvmError> {
         if !file_path.exists() {
-            return Err(UvmError::InvalidFilePath(file_path.to_string_lossy().into()));
+            return Err(UvmError::InvalidFilePath(
+                file_path.to_string_lossy().into(),
+            ));
         }
 
         let id = Uuid::new_v4();
@@ -72,10 +74,12 @@ impl ExecutionManager {
     }
 
     pub fn mark_running(&self, id: Uuid) -> Result<(), UvmError> {
-        self.in_flight
-            .insert(id, ExecutionStatus::Running {
+        self.in_flight.insert(
+            id,
+            ExecutionStatus::Running {
                 started_at: Instant::now(),
-            });
+            },
+        );
         Ok(())
     }
 
@@ -85,8 +89,7 @@ impl ExecutionManager {
     }
 
     pub fn mark_failed(&self, id: Uuid, error: String) {
-        self.in_flight
-            .insert(id, ExecutionStatus::Failed(error));
+        self.in_flight.insert(id, ExecutionStatus::Failed(error));
     }
 
     pub fn in_flight_count(&self) -> usize {

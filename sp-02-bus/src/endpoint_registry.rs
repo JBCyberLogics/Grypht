@@ -3,8 +3,8 @@ use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use crate::error::BusError;
 use crate::certificate_manager::Certificate;
+use crate::error::BusError;
 
 pub type EndpointId = u32;
 
@@ -31,14 +31,20 @@ pub struct EndpointRegistry {
     by_name: DashMap<String, EndpointId>,
 }
 
+impl Default for EndpointRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl EndpointRegistry {
     pub fn new() -> Self {
-        let registry = EndpointRegistry {
+        
+        EndpointRegistry {
             next_id: AtomicU32::new(1),
             endpoints: DashMap::new(),
             by_name: DashMap::new(),
-        };
-        registry
+        }
     }
 
     pub fn register(&self, endpoint: Endpoint) -> Result<EndpointId, BusError> {
@@ -53,7 +59,13 @@ impl EndpointRegistry {
         Ok(id)
     }
 
-    pub fn register_predefined(&self, id: EndpointId, name: &str, description: &str, certificate: Certificate) -> Result<(), BusError> {
+    pub fn register_predefined(
+        &self,
+        id: EndpointId,
+        name: &str,
+        description: &str,
+        certificate: Certificate,
+    ) -> Result<(), BusError> {
         if self.endpoints.contains_key(&id) {
             return Err(BusError::EndpointAlreadyExists(name.into()));
         }

@@ -87,7 +87,9 @@ fn scan_partitions(dev_name: &str) -> Vec<Partition> {
     let mounts = load_mounts();
 
     let prefix = format!("/sys/block/{}/{}", dev_name, dev_name);
-    let part_dir = Path::new(&prefix).parent().unwrap_or(Path::new("/sys/block"));
+    let part_dir = Path::new(&prefix)
+        .parent()
+        .unwrap_or(Path::new("/sys/block"));
 
     if let Ok(entries) = std::fs::read_dir(part_dir) {
         for entry in entries.flatten() {
@@ -102,7 +104,10 @@ fn scan_partitions(dev_name: &str) -> Vec<Partition> {
                 .unwrap_or(0);
 
             let size_bytes = size_sectors * 512;
-            let (mount_point, filesystem) = mounts.get(&name).map(|m| (Some(m.mount_point.clone()), Some(m.filesystem.clone()))).unwrap_or((None, None));
+            let (mount_point, filesystem) = mounts
+                .get(&name)
+                .map(|m| (Some(m.mount_point.clone()), Some(m.filesystem.clone())))
+                .unwrap_or((None, None));
 
             partitions.push(Partition {
                 name,
@@ -130,7 +135,13 @@ fn load_mounts() -> std::collections::HashMap<String, MountInfo> {
                 let dev = parts[0].trim_start_matches("/dev/");
                 let mnt = parts[1].to_string();
                 let fs = parts[2].to_string();
-                map.insert(dev.to_string(), MountInfo { mount_point: mnt, filesystem: fs });
+                map.insert(
+                    dev.to_string(),
+                    MountInfo {
+                        mount_point: mnt,
+                        filesystem: fs,
+                    },
+                );
             }
         }
     }

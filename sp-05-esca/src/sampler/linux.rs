@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use libc::{c_int, c_ulong, pid_t, read, close};
+use libc::{c_int, c_ulong, close, pid_t, read};
 
 use crate::error::EscaError;
 use crate::sampler::Sampler;
@@ -95,7 +95,7 @@ impl LinuxSampler {
 
         if fd < 0 {
             return Err(EscaError::SignalAcquisitionFailed(
-                "perf_event_open failed: check permissions (CAP_PERFMON or root)".into()
+                "perf_event_open failed: check permissions (CAP_PERFMON or root)".into(),
             ));
         }
 
@@ -118,7 +118,7 @@ impl LinuxSampler {
         };
         if n != std::mem::size_of::<u64>() as isize {
             return Err(EscaError::SignalAcquisitionFailed(
-                "Failed to read perf counter".into()
+                "Failed to read perf counter".into(),
             ));
         }
         Ok(val)
@@ -128,7 +128,9 @@ impl LinuxSampler {
 impl Sampler for LinuxSampler {
     fn start(&mut self) -> Result<(), EscaError> {
         if self.fd < 0 {
-            return Err(EscaError::SignalAcquisitionFailed("Invalid file descriptor".into()));
+            return Err(EscaError::SignalAcquisitionFailed(
+                "Invalid file descriptor".into(),
+            ));
         }
         self.prev_val = self.read_counter()?;
         self.running.store(true, Ordering::SeqCst);
@@ -142,7 +144,9 @@ impl Sampler for LinuxSampler {
 
     fn next_sample(&mut self) -> Result<Vec<f32>, EscaError> {
         if !self.running.load(Ordering::SeqCst) {
-            return Err(EscaError::SignalAcquisitionFailed("Sampler not started".into()));
+            return Err(EscaError::SignalAcquisitionFailed(
+                "Sampler not started".into(),
+            ));
         }
 
         let mut samples = Vec::with_capacity(self.config.buffer_size);
@@ -161,7 +165,9 @@ impl Sampler for LinuxSampler {
 impl Drop for LinuxSampler {
     fn drop(&mut self) {
         if self.fd >= 0 {
-            unsafe { close(self.fd); }
+            unsafe {
+                close(self.fd);
+            }
         }
     }
 }

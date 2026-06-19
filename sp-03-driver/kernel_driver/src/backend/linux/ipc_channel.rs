@@ -13,6 +13,12 @@ pub struct IpcChannel {
     user_pid: Mutex<Option<u32>>,
 }
 
+impl Default for IpcChannel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl IpcChannel {
     pub fn new() -> Self {
         IpcChannel {
@@ -48,7 +54,9 @@ impl IpcChannel {
             )
         };
         if bind_ret < 0 {
-            unsafe { libc::close(fd); }
+            unsafe {
+                libc::close(fd);
+            }
             return Err(CoreError::IpcChannelFailed(format!(
                 "netlink bind: {}",
                 std::io::Error::last_os_error()
@@ -63,7 +71,11 @@ impl IpcChannel {
 
     pub fn send_event(&self, data: &[u8]) -> Result<(), CoreError> {
         let fd = self.fd.lock().unwrap().ok_or(CoreError::NotInitialized)?;
-        let pid = self.user_pid.lock().unwrap().ok_or(CoreError::NotInitialized)?;
+        let pid = self
+            .user_pid
+            .lock()
+            .unwrap()
+            .ok_or(CoreError::NotInitialized)?;
 
         let nlmsg_len = mem::size_of::<libc::nlmsghdr>() + data.len();
         if nlmsg_len > 65536 {

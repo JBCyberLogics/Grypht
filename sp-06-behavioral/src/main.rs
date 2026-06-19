@@ -6,8 +6,7 @@ use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use grypht_behavioral::{
-    BehavioralConfig, MonitorHandle, Profiler, ProcessMonitor,
-    AnomalyScorer, BehavioralBusClient,
+    AnomalyScorer, BehavioralBusClient, BehavioralConfig, MonitorHandle, ProcessMonitor, Profiler,
 };
 
 use grypht_behavioral::monitor::process_monitor::ProcessEvent;
@@ -15,11 +14,16 @@ use grypht_behavioral::monitor::process_monitor::ProcessEvent;
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .json()
         .init();
 
-    info!(endpoint_name = ENDPOINT_NAME, "Grypht Behavioral Analysis Engine starting");
+    info!(
+        endpoint_name = ENDPOINT_NAME,
+        "Grypht Behavioral Analysis Engine starting"
+    );
 
     let cap_json = match std::fs::read_to_string("/var/lib/grypht/capability_map.json") {
         Ok(s) => s,
@@ -39,9 +43,7 @@ async fn main() {
 
     info!(
         "Monitoring interval: {}ms, threshold: {:.2}, tracking: {}",
-        config.monitoring_interval_ms,
-        config.anomaly_threshold,
-        config.enable_process_tracking,
+        config.monitoring_interval_ms, config.anomaly_threshold, config.enable_process_tracking,
     );
 
     let mut monitor_handle = MonitorHandle::new(config.syscall_window_size);
@@ -50,7 +52,8 @@ async fn main() {
     let profiler = Profiler::new(config.max_profiles, config.history_retention_hours);
 
     info!("Connecting to bus...");
-    let bus_path = std::env::var("GRYPHT_BUS_SOCKET").unwrap_or_else(|_| "/var/run/grypht/bus.sock".to_string());
+    let bus_path = std::env::var("GRYPHT_BUS_SOCKET")
+        .unwrap_or_else(|_| "/var/run/grypht/bus.sock".to_string());
     let mut bus_client = BehavioralBusClient::new(&bus_path, 4);
     match bus_client.connect() {
         Ok(_) => info!("Bus connected."),
@@ -86,7 +89,7 @@ async fn main() {
             }
 
             if let Some(mut profile) = profiler.get_profile(proc.pid) {
-                profile.total_cpu = profile.total_cpu + proc.cpu;
+                profile.total_cpu += proc.cpu;
                 if proc.memory > profile.peak_memory {
                     profile.peak_memory = proc.memory;
                 }

@@ -45,7 +45,10 @@ impl ModuleLifecycle {
         if integrity_ok {
             info!("  [5/5] Integrity check passed");
         } else {
-            info!("  [5/5] Integrity check running (TPM available: {})", TpmIntegrity::is_available());
+            info!(
+                "  [5/5] Integrity check running (TPM available: {})",
+                TpmIntegrity::is_available()
+            );
         }
 
         INITIALIZED.store(true, std::sync::atomic::Ordering::Relaxed);

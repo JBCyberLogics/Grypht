@@ -55,9 +55,9 @@ impl InferenceEngine {
     }
 
     pub fn run(&mut self, input: &ndarray::ArrayD<f32>) -> Result<f32, StaticAIError> {
-        let data = input.as_slice_memory_order().ok_or_else(|| {
-            StaticAIError::InferenceFailed("non-contiguous input".into())
-        })?;
+        let data = input
+            .as_slice_memory_order()
+            .ok_or_else(|| StaticAIError::InferenceFailed("non-contiguous input".into()))?;
         let shape = input.shape().to_vec();
         let tensor = TensorRef::from_array_view((shape, data))
             .map_err(|e| StaticAIError::InferenceFailed(format!("tensor: {}", e)))?;

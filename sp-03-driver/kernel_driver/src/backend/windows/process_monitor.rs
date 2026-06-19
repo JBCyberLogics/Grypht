@@ -1,6 +1,6 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use ntapi::ntexapi::SYSTEM_PROCESS_INFORMATION;
 use ntapi::ntpsapi::NtQueryInformationProcess;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tracing::info;
 
 use crate::core::error::CoreError;
@@ -19,9 +19,8 @@ impl ProcessMonitor {
     pub fn initialize(&self) -> Result<(), CoreError> {
         info!("Initializing Windows process monitor (PsSetCreateProcessNotifyRoutineEx)");
 
-        let status = unsafe {
-            PsSetCreateProcessNotifyRoutineEx(Some(process_notify_callback), 0i32)
-        };
+        let status =
+            unsafe { PsSetCreateProcessNotifyRoutineEx(Some(process_notify_callback), 0i32) };
         if status < 0 {
             return Err(CoreError::ProcessMonitorFailed(format!(
                 "PsSetCreateProcessNotifyRoutineEx failed: NTSTATUS 0x{:x}",

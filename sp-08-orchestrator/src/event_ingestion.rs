@@ -5,18 +5,19 @@ use chrono::Utc;
 use lru::LruCache;
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
+use serde_json;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use grypht_bus::{BusCore, Message, MessageType};
 
 use crate::bayesian_fusion::BayesianFusion;
-use crate::verdict_engine::{Verdict, VerdictEngine};
 use crate::containment_dispatcher::ContainmentDispatcher;
 use crate::error::OrchestratorError;
-use crate::state_manager::StateManager;
 use crate::heartbeat_monitor::HeartbeatMonitor;
+use crate::state_manager::StateManager;
 use crate::threat_register::ThreatRecord;
+use crate::verdict_engine::{Verdict, VerdictEngine};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileEventWire {
@@ -26,6 +27,7 @@ pub struct FileEventWire {
     pub pid: u32,
     pub process_name: String,
     pub timestamp_ms: u64,
+    pub request_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,7 +116,7 @@ pub struct EventIngestion {
     dispatcher: Arc<ContainmentDispatcher>,
     state_manager: Arc<StateManager>,
     heartbeat_monitor: Arc<HeartbeatMonitor>,
-    dedup_cache: Arc<RwLock<LruCache<Uuid, Instant>>>,
+    dedup_cache: Arc<RwLock<LruCache<(u32, u64), Instant>>>,
     endpoint_id: u32,
 }
 
@@ -174,17 +176,15 @@ impl EventIngestion {
 
     async fn process_event(&self, msg: &Message) -> Result<(), OrchestratorError> {
         match msg.header.message_type {
-            MessageType::Heartbeat => {
-                self.handle_heartbeat(msg).await
-            }
+            MessageType::Heartbeat => self.handle_heartbeat(msg).await,
             MessageType::Event => {
-                let event_id = Uuid::new_v4();
+                let dedup_key = (msg.header.sender_id, msg.header.sequence_number);
                 {
                     let mut cache = self.dedup_cache.write();
-                    if cache.contains(&event_id) {
+                    if cache.contains(&dedup_key) {
                         return Ok(());
                     }
-                    cache.put(event_id, Instant::now());
+                    cache.put(dedup_key, Instant::now());
                 }
 
                 if let Ok(file_evt) = bincode::deserialize::<FileEventWire>(&msg.payload) {
@@ -209,10 +209,25 @@ impl EventIngestion {
                     return self.handle_breakpoint_event(bp_evt).await;
                 }
 
-                warn!("Unknown event payload from endpoint {}", msg.header.sender_id);
-                Err(OrchestratorError::InvalidEvent(
-                    format!("Unrecognized payload from endpoint {}", msg.header.sender_id),
-                ))
+                warn!(
+                    "Unknown event payload from endpoint {}",
+                    msg.header.sender_id
+                );
+                Err(OrchestratorError::InvalidEvent(format!(
+                    "Unrecognized payload from endpoint {}",
+                    msg.header.sender_id
+                )))
+            }
+            MessageType::Response => {
+                info!(
+                    "Received response from endpoint {} ({} bytes)",
+                    msg.header.sender_id,
+                    msg.payload.len(),
+                );
+                if msg.header.sender_id == 7 || msg.header.sender_id == 8 {
+                    info!("Threat hunt report received from SP-09/10");
+                }
+                Ok(())
             }
             MessageType::Request => {
                 info!("Received request from endpoint {}", msg.header.sender_id);
@@ -231,8 +246,39 @@ impl EventIngestion {
             file_path = event.file_path,
             file_hash = event.file_hash,
             file_size = event.file_size,
-            "File event received"
+            "File event received; requesting SP-04 analysis"
         );
+
+        let request_id = event.request_id.unwrap_or_else(Uuid::new_v4);
+        let analysis_req = serde_json::json!({
+            "command": "analyze_file",
+            "request_id": request_id,
+            "file_path": event.file_path,
+            "file_hash": event.file_hash,
+            "file_size": event.file_size,
+            "pid": event.pid,
+            "process_name": event.process_name,
+        });
+
+        let payload = serde_json::to_vec(&analysis_req)
+            .map_err(|e| OrchestratorError::ConfigError(e.to_string()))?;
+
+        let msg = Message::new(
+            MessageType::Request,
+            self.endpoint_id,
+            2,
+            payload,
+            Vec::new(),
+        );
+        let bytes = msg
+            .to_bytes()
+            .map_err(|e| OrchestratorError::ConfigError(e.to_string()))?;
+
+        match self.bus.send(2, bytes).await {
+            Ok(_) => info!(%request_id, "Sent analysis request to SP-04 (static_ai_engine)"),
+            Err(e) => warn!(%request_id, error = %e, "Failed to send analysis request to SP-04"),
+        }
+
         Ok(())
     }
 
@@ -247,14 +293,19 @@ impl EventIngestion {
 
         match event.event_type.as_str() {
             "fork" => {
-                self.state_manager
-                    .get_process_tree()
-                    .on_fork(event.ppid, event.pid, event.process_name.clone(), event.exe_path.clone());
+                self.state_manager.get_process_tree().on_fork(
+                    event.ppid,
+                    event.pid,
+                    event.process_name.clone(),
+                    event.exe_path.clone(),
+                );
             }
             "exec" => {
-                self.state_manager
-                    .get_process_tree()
-                    .on_exec(event.pid, event.process_name.clone(), event.exe_path.clone());
+                self.state_manager.get_process_tree().on_exec(
+                    event.pid,
+                    event.process_name.clone(),
+                    event.exe_path.clone(),
+                );
             }
             "exit" => {
                 self.state_manager.get_process_tree().on_exit(event.pid);
@@ -267,13 +318,23 @@ impl EventIngestion {
         Ok(())
     }
 
-    async fn handle_analysis_result(&self, result: AnalysisResultWire) -> Result<(), OrchestratorError> {
+    async fn handle_analysis_result(
+        &self,
+        result: AnalysisResultWire,
+    ) -> Result<(), OrchestratorError> {
         info!(
             request_id = %result.request_id,
             file_hash = result.file_hash,
             score = result.static_ai_score,
-            "Static AI analysis result received"
+            "Static AI analysis result received; storing score"
         );
+
+        self.state_manager.update_uvm_score_by_request(
+            &result.request_id,
+            "static_ai",
+            result.static_ai_score,
+        );
+
         Ok(())
     }
 
@@ -281,25 +342,38 @@ impl EventIngestion {
         info!(
             threat_score = result.threat_score,
             spectral_energy = result.spectral_energy,
-            "ESCA result received"
+            "ESCA result received; storing score"
         );
 
         if let Some(uvm_id) = result.uvm_id {
-            self.check_fusion_readiness(uvm_id).await;
+            self.state_manager
+                .update_uvm_score(&uvm_id, "esca", result.threat_score);
+
+            if self.state_manager.all_scores_present(&uvm_id) {
+                self.check_fusion_readiness(uvm_id).await;
+            }
         }
 
         Ok(())
     }
 
-    async fn handle_behavioral_result(&self, result: BehavioralResultWire) -> Result<(), OrchestratorError> {
+    async fn handle_behavioral_result(
+        &self,
+        result: BehavioralResultWire,
+    ) -> Result<(), OrchestratorError> {
         info!(
             uvm_id = %result.uvm_id,
             anomaly_score = result.anomaly_score,
             anomaly_type = result.anomaly_type,
-            "Behavioral result received"
+            "Behavioral result received; storing score"
         );
 
-        self.check_fusion_readiness(result.uvm_id).await;
+        self.state_manager
+            .update_uvm_score(&result.uvm_id, "behavioral", result.anomaly_score);
+
+        if self.state_manager.all_scores_present(&result.uvm_id) {
+            self.check_fusion_readiness(result.uvm_id).await;
+        }
 
         Ok(())
     }
@@ -343,7 +417,10 @@ impl EventIngestion {
         Ok(())
     }
 
-    async fn handle_breakpoint_event(&self, event: BreakpointEventWire) -> Result<(), OrchestratorError> {
+    async fn handle_breakpoint_event(
+        &self,
+        event: BreakpointEventWire,
+    ) -> Result<(), OrchestratorError> {
         info!(
             breakpoint_type = event.breakpoint_type,
             pid = event.pid,
@@ -371,10 +448,16 @@ impl EventIngestion {
         );
 
         match &verdict {
-            Verdict::Critical { reason } | Verdict::High { reason } | Verdict::Medium { reason } => {
+            Verdict::Critical { reason }
+            | Verdict::High { reason }
+            | Verdict::Medium { reason } => {
                 info!(%uvm_id, verdict = ?verdict, reason = reason, "Canary threat detected; dispatching containment");
 
-                match self.dispatcher.execute_containment(uvm_id, verdict.clone()).await {
+                match self
+                    .dispatcher
+                    .execute_containment(uvm_id, verdict.clone())
+                    .await
+                {
                     Ok(result) => {
                         info!(
                             %uvm_id,
@@ -430,7 +513,9 @@ impl EventIngestion {
     async fn check_fusion_readiness(&self, uvm_id: Uuid) {
         let uvm_state = {
             let uvms = self.state_manager.get_active_uvms();
-            uvms.iter().find(|(id, _)| *id == uvm_id).map(|(_, s)| s.clone())
+            uvms.iter()
+                .find(|(id, _)| *id == uvm_id)
+                .map(|(_, s)| s.clone())
         };
 
         let uvm_state = match uvm_state {
@@ -442,9 +527,8 @@ impl EventIngestion {
         };
 
         let scores = &uvm_state.scores;
-        let all_scores_present = scores.static_ai.is_some()
-            && scores.esca.is_some()
-            && scores.behavioral.is_some();
+        let all_scores_present =
+            scores.static_ai.is_some() && scores.esca.is_some() && scores.behavioral.is_some();
 
         if !all_scores_present {
             return;
@@ -462,7 +546,9 @@ impl EventIngestion {
             "All 3 scores received for uVM; running fusion"
         );
 
-        let fusion_result = self.fusion.fuse(static_ai_score, esca_score, behavioral_score, false);
+        let fusion_result = self
+            .fusion
+            .fuse(static_ai_score, esca_score, behavioral_score, false);
 
         info!(
             %uvm_id,
@@ -480,10 +566,16 @@ impl EventIngestion {
         );
 
         match &verdict {
-            Verdict::Critical { reason } | Verdict::High { reason } | Verdict::Medium { reason } => {
+            Verdict::Critical { reason }
+            | Verdict::High { reason }
+            | Verdict::Medium { reason } => {
                 info!(%uvm_id, verdict = ?verdict, reason = reason, "Threat detected; dispatching containment");
 
-                match self.dispatcher.execute_containment(uvm_id, verdict.clone()).await {
+                match self
+                    .dispatcher
+                    .execute_containment(uvm_id, verdict.clone())
+                    .await
+                {
                     Ok(result) => {
                         info!(
                             %uvm_id,

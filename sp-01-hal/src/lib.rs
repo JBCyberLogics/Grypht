@@ -1,15 +1,15 @@
-pub mod metadata;
 pub mod cpu;
-pub mod memory;
-pub mod gpu;
-pub mod storage;
-pub mod network;
-pub mod tpm;
-pub mod motherboard;
-pub mod power;
-pub mod operating_system;
 pub mod derived;
+pub mod gpu;
 pub mod log;
+pub mod memory;
+pub mod metadata;
+pub mod motherboard;
+pub mod network;
+pub mod operating_system;
+pub mod power;
+pub mod storage;
+pub mod tpm;
 
 use serde::{Deserialize, Serialize};
 use std::time::Instant;

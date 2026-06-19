@@ -2,6 +2,12 @@ use crate::model_manager::Verdict;
 
 pub struct Ensemble;
 
+impl Default for Ensemble {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Ensemble {
     pub fn new() -> Self {
         Ensemble

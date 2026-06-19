@@ -27,3 +27,4 @@ chrono = { version = "0.4", features = ["serde"] }
 rayon = "1.8"
 lru = "0.12"
 grypht_bus = { path = "../sp-02-bus" }
+grapht = { path = "../sp-01-hal" }

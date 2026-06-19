@@ -1,8 +1,8 @@
-pub mod syscall_tracker;
 pub mod process_monitor;
+pub mod syscall_tracker;
 
+pub use process_monitor::{ProcessEvent, ProcessEventType, ProcessInfo, ProcessMonitor};
 pub use syscall_tracker::SyscallTracker;
-pub use process_monitor::{ProcessMonitor, ProcessEvent, ProcessEventType, ProcessInfo};
 
 pub struct MonitorHandle {
     pub syscall_tracker: SyscallTracker,

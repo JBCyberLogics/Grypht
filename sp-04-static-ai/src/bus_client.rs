@@ -47,11 +47,13 @@ impl StaticAiBusClient {
     }
 
     pub fn connect(&mut self) -> Result<(), StaticAIError> {
-        let stream = UnixStream::connect(&self.bus_path)
+        let stream =
+            UnixStream::connect(&self.bus_path).map_err(|_| StaticAIError::BusDisconnected)?;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
             .map_err(|_| StaticAIError::BusDisconnected)?;
-        stream.set_read_timeout(Some(Duration::from_secs(5)))
-            .map_err(|_| StaticAIError::BusDisconnected)?;
-        stream.set_write_timeout(Some(Duration::from_secs(5)))
+        stream
+            .set_write_timeout(Some(Duration::from_secs(5)))
             .map_err(|_| StaticAIError::BusDisconnected)?;
         self.stream = Some(stream);
         info!("Connected to bus at {}", self.bus_path);
@@ -64,8 +66,8 @@ impl StaticAiBusClient {
     }
 
     pub fn publish_result(&mut self, result: &AnalysisResultPayload) -> Result<(), StaticAIError> {
-        let payload_bytes = bincode::serialize(result)
-            .map_err(|_| StaticAIError::BusDisconnected)?;
+        let payload_bytes =
+            bincode::serialize(result).map_err(|_| StaticAIError::BusDisconnected)?;
         let msg = Message::new(
             MessageType::Event,
             self.endpoint_id,
@@ -79,22 +81,20 @@ impl StaticAiBusClient {
     pub fn read_request(&mut self) -> Result<Option<AnalysisRequest>, StaticAIError> {
         loop {
             match self.read_message() {
-                Ok(Some(msg)) => {
-                    match msg.header.message_type {
-                        MessageType::Request | MessageType::Event => {
-                            if let Ok(req) = bincode::deserialize::<AnalysisRequest>(&msg.payload) {
-                                return Ok(Some(req));
-                            }
-                            continue;
+                Ok(Some(msg)) => match msg.header.message_type {
+                    MessageType::Request | MessageType::Event => {
+                        if let Ok(req) = bincode::deserialize::<AnalysisRequest>(&msg.payload) {
+                            return Ok(Some(req));
                         }
-                        MessageType::Heartbeat => {
-                            continue;
-                        }
-                        _ => {
-                            continue;
-                        }
+                        continue;
                     }
-                }
+                    MessageType::Heartbeat => {
+                        continue;
+                    }
+                    _ => {
+                        continue;
+                    }
+                },
                 Ok(None) => return Ok(None),
                 Err(e) => {
                     warn!("Read error: {}", e);
@@ -105,27 +105,25 @@ impl StaticAiBusClient {
     }
 
     fn send_message(&mut self, msg: &Message) -> Result<(), StaticAIError> {
-        let stream = self.stream.as_mut()
-            .ok_or(StaticAIError::BusDisconnected)?;
+        let stream = self.stream.as_mut().ok_or(StaticAIError::BusDisconnected)?;
 
-        let bytes = bincode::serialize(msg)
-            .map_err(|_| StaticAIError::BusDisconnected)?;
+        let bytes = bincode::serialize(msg).map_err(|_| StaticAIError::BusDisconnected)?;
 
         let len_bytes = (bytes.len() as u32).to_be_bytes();
-        stream.write_all(&len_bytes)
+        stream
+            .write_all(&len_bytes)
             .map_err(|_| StaticAIError::BusDisconnected)?;
-        stream.write_all(&bytes)
+        stream
+            .write_all(&bytes)
             .map_err(|_| StaticAIError::BusDisconnected)?;
-        stream.flush()
-            .map_err(|_| StaticAIError::BusDisconnected)?;
+        stream.flush().map_err(|_| StaticAIError::BusDisconnected)?;
 
         self.sequence += 1;
         Ok(())
     }
 
     fn read_message(&mut self) -> Result<Option<Message>, StaticAIError> {
-        let stream = self.stream.as_mut()
-            .ok_or(StaticAIError::BusDisconnected)?;
+        let stream = self.stream.as_mut().ok_or(StaticAIError::BusDisconnected)?;
 
         let mut len_buf = [0u8; 4];
         match stream.read_exact(&mut len_buf) {
@@ -148,11 +146,11 @@ impl StaticAiBusClient {
         }
 
         let mut payload = vec![0u8; length];
-        stream.read_exact(&mut payload)
+        stream
+            .read_exact(&mut payload)
             .map_err(|_| StaticAIError::BusDisconnected)?;
 
-        let msg = bincode::deserialize(&payload)
-            .map_err(|_| StaticAIError::BusDisconnected)?;
+        let msg = bincode::deserialize(&payload).map_err(|_| StaticAIError::BusDisconnected)?;
 
         Ok(Some(msg))
     }

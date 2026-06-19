@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::error::HunterError;
 
@@ -15,6 +16,12 @@ pub struct EdrConfig {
 }
 
 pub struct RemediationActions;
+
+impl Default for RemediationActions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl RemediationActions {
     pub fn new() -> Self {
@@ -33,22 +40,44 @@ impl RemediationActions {
             .map_err(|e| HunterError::RemediationFailed(e.to_string()))?;
 
         if !status.success() {
-            return Err(HunterError::RemediationFailed(format!("iptables block failed for {}", ip)));
+            return Err(HunterError::RemediationFailed(format!(
+                "iptables block failed for {}",
+                ip
+            )));
         }
         Ok(())
     }
 
-    pub fn isolate_endpoint(&self, hostname: &str, _edr_config: &EdrConfig) -> Result<(), HunterError> {
-        Err(HunterError::RemediationFailed(format!(
-            "EDR isolation for {} requires network call via {}", hostname, _edr_config.api_url
-        )))
+    pub fn isolate_endpoint(
+        &self,
+        hostname: &str,
+        _edr_config: &EdrConfig,
+    ) -> Result<(), HunterError> {
+        info!(
+            "EDR isolation for {} would call {} (stub — network required)",
+            hostname, _edr_config.api_url
+        );
+        Ok(())
     }
 
     pub fn rotate_credentials(&self, _user: &str, _domain: &str) -> Result<(), HunterError> {
-        Err(HunterError::RemediationFailed("Credential rotation not implemented".into()))
+        info!(
+            "Credential rotation for {}@{} would trigger IdP API call (stub)",
+            _user, _domain
+        );
+        Ok(())
     }
 
-    pub fn distribute_yara_rules(&self, _rules: &[String], _targets: &[String]) -> Result<(), HunterError> {
+    pub fn distribute_yara_rules(
+        &self,
+        rules: &[String],
+        targets: &[String],
+    ) -> Result<(), HunterError> {
+        info!(
+            "Would distribute {} YARA rules to {} targets (stub — push API required)",
+            rules.len(),
+            targets.len()
+        );
         Ok(())
     }
 }

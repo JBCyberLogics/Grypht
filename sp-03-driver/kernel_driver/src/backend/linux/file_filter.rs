@@ -23,6 +23,12 @@ pub struct FileFilter {
     active: AtomicBool,
 }
 
+impl Default for FileFilter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl FileFilter {
     pub fn new() -> Self {
         FileFilter {
@@ -46,19 +52,26 @@ impl FileFilter {
             root.as_ptr(),
         )
         .map_err(|e| {
-            unsafe { libc::close(fd); }
+            unsafe {
+                libc::close(fd);
+            }
             CoreError::FileFilterFailed(format!("fanotify_mark: {}", e))
         })?;
 
         *self.fd.lock().unwrap() = Some(fd);
-        info!("fanotify initialized (fd={}), monitoring entire filesystem", fd);
+        info!(
+            "fanotify initialized (fd={}), monitoring entire filesystem",
+            fd
+        );
         self.active.store(true, Ordering::Relaxed);
         Ok(())
     }
 
     pub fn shutdown(&self) {
         if let Some(fd) = *self.fd.lock().unwrap() {
-            unsafe { libc::close(fd); }
+            unsafe {
+                libc::close(fd);
+            }
         }
         *self.fd.lock().unwrap() = None;
         self.active.store(false, Ordering::Relaxed);
@@ -70,9 +83,7 @@ impl FileFilter {
 }
 
 fn fire_fanotify_init(flags: u32, event_f_flags: i32) -> Result<i32, String> {
-    let ret = unsafe {
-        libc::syscall(libc::SYS_fanotify_init, flags, event_f_flags) as i32
-    };
+    let ret = unsafe { libc::syscall(libc::SYS_fanotify_init, flags, event_f_flags) as i32 };
     if ret < 0 {
         return Err(std::io::Error::last_os_error().to_string());
     }
@@ -86,16 +97,8 @@ fn fire_fanotify_mark(
     dirfd: i32,
     pathname: *const i8,
 ) -> Result<(), String> {
-    let ret = unsafe {
-        libc::syscall(
-            libc::SYS_fanotify_mark,
-            fd,
-            flags,
-            mask,
-            dirfd,
-            pathname,
-        ) as i32
-    };
+    let ret =
+        unsafe { libc::syscall(libc::SYS_fanotify_mark, fd, flags, mask, dirfd, pathname) as i32 };
     if ret < 0 {
         return Err(std::io::Error::last_os_error().to_string());
     }

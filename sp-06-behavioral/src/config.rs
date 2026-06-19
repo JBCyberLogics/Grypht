@@ -30,7 +30,9 @@ impl BehavioralConfig {
         let root: Value = serde_json::from_str(cap_json)
             .map_err(|e| BehavioralError::ConfigInvalid(e.to_string()))?;
 
-        let ram_total_bytes = root["memory"]["total_bytes"].as_u64().unwrap_or(8_589_934_592);
+        let ram_total_bytes = root["memory"]["total_bytes"]
+            .as_u64()
+            .unwrap_or(8_589_934_592);
         let ram_total_gb = ram_total_bytes / 1_073_741_824;
         let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4);
         let sec_level = root["derived_feature_configuration"]["security_level"]

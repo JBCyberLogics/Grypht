@@ -1,19 +1,19 @@
-pub mod yara_generator;
 pub mod local_scanner;
-pub mod siem_connector;
-pub mod report_compiler;
 pub mod remediation_actions;
+pub mod report_compiler;
+pub mod siem_connector;
+pub mod yara_generator;
 
 use grypht_bus::message::Message;
 use tokio::sync::mpsc;
 
 use crate::config::HunterGanConfig;
 use crate::error::HunterError;
-use yara_generator::YaraGenerator;
 use local_scanner::LocalScanner;
-use siem_connector::SiemConnector;
-use report_compiler::{ReportCompiler, ThreatReport};
 use remediation_actions::RemediationActions;
+use report_compiler::{ReportCompiler, ThreatReport};
+use siem_connector::SiemConnector;
+use yara_generator::YaraGenerator;
 
 pub struct ThreatHunter {
     config: HunterGanConfig,
@@ -43,20 +43,23 @@ impl ThreatHunter {
         let yara_rules = self.yara_gen.generate_from_payload(containment_event)?;
         let scan_results = self.scanner.scan(&yara_rules, &["/", "/tmp"])?;
         let correlated = self.siem.query_all("")?;
-        let report = self.reporter.compile(
-            "threat_id",
-            &[],
-            &scan_results,
-            &correlated,
-        );
+        let report = self
+            .reporter
+            .compile("threat_id", &[], &scan_results, &correlated);
         Ok(report)
     }
 
-    pub fn add_connection(&mut self, conn: crate::config::SiemConnection) -> Result<(), HunterError> {
+    pub fn add_connection(
+        &mut self,
+        conn: crate::config::SiemConnection,
+    ) -> Result<(), HunterError> {
         self.siem.add_connection(conn)
     }
 
-    pub fn spawn_hunt(&self, containment_event: String) -> tokio::task::JoinHandle<Result<ThreatReport, HunterError>> {
+    pub fn spawn_hunt(
+        &self,
+        containment_event: String,
+    ) -> tokio::task::JoinHandle<Result<ThreatReport, HunterError>> {
         let this = ThreatHunter {
             config: self.config.clone(),
             bus_tx: self.bus_tx.clone(),
@@ -66,8 +69,6 @@ impl ThreatHunter {
             reporter: ReportCompiler::new(),
             remediator: RemediationActions::new(),
         };
-        tokio::spawn(async move {
-            this.hunt(&containment_event).await
-        })
+        tokio::spawn(async move { this.hunt(&containment_event).await })
     }
 }

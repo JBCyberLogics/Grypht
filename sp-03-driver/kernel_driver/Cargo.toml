@@ -9,6 +9,8 @@ path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+grapht = { path = "../../sp-01-hal" }
+grypht_bus = { path = "../../sp-02-bus" }
 serde.workspace = true
 serde_json.workspace = true
 bincode.workspace = true

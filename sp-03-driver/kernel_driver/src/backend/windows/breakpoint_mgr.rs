@@ -32,15 +32,8 @@ impl BreakpointManager {
             let addr_lo = (addr & 0xFFFF_FFFF) as u32;
             let addr_hi = (addr >> 32) as u32;
 
-            let status = unsafe {
-                KeSetHardwareBreakpoint(
-                    breakpoint_number,
-                    addr_lo,
-                    addr_hi,
-                    2,
-                    3,
-                )
-            };
+            let status =
+                unsafe { KeSetHardwareBreakpoint(breakpoint_number, addr_lo, addr_hi, 2, 3) };
             if status != 0 {
                 return Err(CoreError::BreakpointFailed(format!(
                     "KeSetHardwareBreakpoint {} failed: NTSTATUS 0x{:x}",

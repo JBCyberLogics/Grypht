@@ -17,6 +17,12 @@ pub struct ProcessMonitor {
     active: AtomicBool,
 }
 
+impl Default for ProcessMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProcessMonitor {
     pub fn new() -> Self {
         ProcessMonitor {
@@ -31,18 +37,28 @@ impl ProcessMonitor {
         let fd = open_connector()
             .map_err(|e| CoreError::ProcessMonitorFailed(format!("connector socket: {}", e)))?;
 
-        send_connector_msg(fd, CN_IDX_PROC, CN_VAL_PROC, PROC_EVENT_FORK | PROC_EVENT_EXEC | PROC_EVENT_EXIT)
-            .map_err(|e| CoreError::ProcessMonitorFailed(format!("subscribe events: {}", e)))?;
+        send_connector_msg(
+            fd,
+            CN_IDX_PROC,
+            CN_VAL_PROC,
+            PROC_EVENT_FORK | PROC_EVENT_EXEC | PROC_EVENT_EXIT,
+        )
+        .map_err(|e| CoreError::ProcessMonitorFailed(format!("subscribe events: {}", e)))?;
 
         *self.fd.lock().unwrap() = Some(fd);
-        info!("Netlink connector socket opened (fd={}), subscribed to FORK/EXEC/EXIT events", fd);
+        info!(
+            "Netlink connector socket opened (fd={}), subscribed to FORK/EXEC/EXIT events",
+            fd
+        );
         self.active.store(true, Ordering::Relaxed);
         Ok(())
     }
 
     pub fn shutdown(&self) {
         if let Some(fd) = *self.fd.lock().unwrap() {
-            unsafe { libc::close(fd); }
+            unsafe {
+                libc::close(fd);
+            }
         }
         *self.fd.lock().unwrap() = None;
         self.active.store(false, Ordering::Relaxed);
@@ -74,7 +90,9 @@ fn open_connector() -> Result<i32, String> {
         )
     };
     if bind_ret < 0 {
-        unsafe { libc::close(fd); }
+        unsafe {
+            libc::close(fd);
+        }
         return Err(std::io::Error::last_os_error().to_string());
     }
 
@@ -82,9 +100,8 @@ fn open_connector() -> Result<i32, String> {
 }
 
 fn send_connector_msg(fd: i32, idx: u32, val: u32, events: u32) -> Result<(), String> {
-    let nlmsg_len = mem::size_of::<libc::nlmsghdr>()
-        + mem::size_of::<libc::nlmsgerr>()
-        + mem::size_of::<u32>();
+    let nlmsg_len =
+        mem::size_of::<libc::nlmsghdr>() + mem::size_of::<libc::nlmsgerr>() + mem::size_of::<u32>();
 
     let mut buf = vec![0u8; nlmsg_len];
     let nlh = unsafe { &mut *(buf.as_mut_ptr() as *mut libc::nlmsghdr) };
@@ -122,7 +139,9 @@ fn send_connector_msg(fd: i32, idx: u32, val: u32, events: u32) -> Result<(), St
         )
     };
     if sent < 0 {
-        unsafe { libc::close(fd); }
+        unsafe {
+            libc::close(fd);
+        }
         return Err(std::io::Error::last_os_error().to_string());
     }
 

@@ -50,14 +50,22 @@ pub struct ContainmentDispatcher {
 
 impl ContainmentDispatcher {
     pub fn new(bus: Arc<BusCore>) -> Self {
-        ContainmentDispatcher { backend: DispatcherBackend::Internal(bus) }
+        ContainmentDispatcher {
+            backend: DispatcherBackend::Internal(bus),
+        }
     }
 
     pub fn new_with_socket(socket_path: &str) -> Self {
-        ContainmentDispatcher { backend: DispatcherBackend::External(socket_path.to_string()) }
+        ContainmentDispatcher {
+            backend: DispatcherBackend::External(socket_path.to_string()),
+        }
     }
 
-    async fn send_command(&self, endpoint_id: u32, cmd: ContainmentCommand) -> Result<(), OrchestratorError> {
+    async fn send_command(
+        &self,
+        endpoint_id: u32,
+        cmd: ContainmentCommand,
+    ) -> Result<(), OrchestratorError> {
         match &self.backend {
             DispatcherBackend::Internal(bus) => {
                 let payload = bincode::serialize(&cmd)
@@ -71,14 +79,17 @@ impl ContainmentDispatcher {
                 let payload = bincode::serialize(&cmd)
                     .map_err(|e| OrchestratorError::ContainmentFailed(e.to_string()))?;
                 let msg = Message::new(MessageType::Command, 6, endpoint_id, payload, Vec::new());
-                let bytes = msg.to_bytes()
+                let bytes = msg
+                    .to_bytes()
                     .map_err(|e| OrchestratorError::ContainmentFailed(e.to_string()))?;
                 let mut stream = UnixStream::connect(socket_path)
                     .map_err(|e| OrchestratorError::ContainmentFailed(e.to_string()))?;
                 let len = (bytes.len() as u32).to_be_bytes();
-                stream.write_all(&len)
+                stream
+                    .write_all(&len)
                     .map_err(|e| OrchestratorError::ContainmentFailed(e.to_string()))?;
-                stream.write_all(&bytes)
+                stream
+                    .write_all(&bytes)
                     .map_err(|e| OrchestratorError::ContainmentFailed(e.to_string()))?;
                 Ok(())
             }
@@ -189,9 +200,7 @@ impl ContainmentDispatcher {
         }
 
         if !errors.is_empty() && actions.is_empty() {
-            return Err(OrchestratorError::ContainmentFailed(
-                errors.join("; "),
-            ));
+            return Err(OrchestratorError::ContainmentFailed(errors.join("; ")));
         }
 
         let duration_us = start.elapsed().as_micros() as u64;
@@ -233,7 +242,7 @@ impl ContainmentDispatcher {
             command_type: "tar_pit".into(),
             reason: "Network containment".into(),
         };
-        self.send_command(3, cmd).await?;
+        self.send_command(5, cmd).await?;
         info!("Sent tar-pit command for UVM {} network", uvm_id);
         Ok(())
     }

@@ -19,44 +19,42 @@ impl TpmIntegrity {
             CString::new("/dev/tpm0").unwrap()
         };
 
-        let fd = unsafe {
-            libc::open(
-                dev_path.as_ptr(),
-                libc::O_RDWR,
-            )
-        };
+        let fd = unsafe { libc::open(dev_path.as_ptr(), libc::O_RDWR) };
         if fd < 0 {
-            return Err(format!("Failed to open TPM device: {}", std::io::Error::last_os_error()));
+            return Err(format!(
+                "Failed to open TPM device: {}",
+                std::io::Error::last_os_error()
+            ));
         }
 
         let cmd = build_pcr_extend_cmd(pcr_index, hash);
-        let written = unsafe {
-            libc::write(
-                fd,
-                cmd.as_ptr() as *const libc::c_void,
-                cmd.len(),
-            )
-        };
+        let written = unsafe { libc::write(fd, cmd.as_ptr() as *const libc::c_void, cmd.len()) };
         if written < 0 {
-            unsafe { libc::close(fd); }
-            return Err(format!("TPM write failed: {}", std::io::Error::last_os_error()));
+            unsafe {
+                libc::close(fd);
+            }
+            return Err(format!(
+                "TPM write failed: {}",
+                std::io::Error::last_os_error()
+            ));
         }
 
         let mut resp = vec![0u8; 4096];
-        let read = unsafe {
-            libc::read(
-                fd,
-                resp.as_mut_ptr() as *mut libc::c_void,
-                resp.len(),
-            )
-        };
-        unsafe { libc::close(fd); }
+        let read = unsafe { libc::read(fd, resp.as_mut_ptr() as *mut libc::c_void, resp.len()) };
+        unsafe {
+            libc::close(fd);
+        }
 
         if read < 6 {
             return Err("TPM response too short".into());
         }
 
-        let resp_code = u32::from_be_bytes([resp[resp.len() - 4], resp[resp.len() - 3], resp[resp.len() - 2], resp[resp.len() - 1]]);
+        let resp_code = u32::from_be_bytes([
+            resp[resp.len() - 4],
+            resp[resp.len() - 3],
+            resp[resp.len() - 2],
+            resp[resp.len() - 1],
+        ]);
 
         if resp_code != 0 {
             return Err(format!("TPM error code: 0x{:08x}", resp_code));

@@ -35,8 +35,7 @@ pub struct Sandbox {
 impl Sandbox {
     pub fn new(config: &UvmConfig) -> Result<Self, UvmError> {
         let instance_id = Uuid::new_v4();
-        let sandbox_dir = PathBuf::from(&config.sandbox_temp_dir)
-            .join(instance_id.to_string());
+        let sandbox_dir = PathBuf::from(&config.sandbox_temp_dir).join(instance_id.to_string());
 
         std::fs::create_dir_all(&sandbox_dir)
             .map_err(|e| UvmError::SandboxInitFailed(format!("create dir: {}", e)))?;
@@ -50,10 +49,13 @@ impl Sandbox {
 
     pub fn execute(&self, file_path: &Path) -> Result<ExecutionResult, UvmError> {
         if !file_path.exists() {
-            return Err(UvmError::InvalidFilePath(file_path.to_string_lossy().into()));
+            return Err(UvmError::InvalidFilePath(
+                file_path.to_string_lossy().into(),
+            ));
         }
 
-        let file_name = file_path.file_name()
+        let file_name = file_path
+            .file_name()
             .ok_or_else(|| UvmError::InvalidFilePath("no file name".into()))?;
         let target_path = self.sandbox_dir.join(file_name);
 

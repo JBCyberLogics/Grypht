@@ -129,6 +129,40 @@ impl StateManager {
         self.active_uvms.insert(uvm_id, state);
     }
 
+    pub fn update_uvm_score(&self, uvm_id: &Uuid, score_type: &str, value: f64) {
+        if let Some(mut entry) = self.active_uvms.get_mut(uvm_id) {
+            match score_type {
+                "static_ai" => entry.scores.static_ai = Some(value.clamp(0.0, 1.0)),
+                "esca" => entry.scores.esca = Some(value.clamp(0.0, 1.0)),
+                "behavioral" => entry.scores.behavioral = Some(value.clamp(0.0, 1.0)),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn update_uvm_score_by_request(&self, request_id: &Uuid, score_type: &str, value: f64) {
+        for mut entry in self.active_uvms.iter_mut() {
+            if self.pending_analyses.get(request_id).is_some() {
+                // Match pending analysis request_id to the UVM that triggered it
+                self.pending_analyses.remove(request_id);
+            }
+            match score_type {
+                "static_ai" => entry.scores.static_ai = Some(value.clamp(0.0, 1.0)),
+                "esca" => entry.scores.esca = Some(value.clamp(0.0, 1.0)),
+                "behavioral" => entry.scores.behavioral = Some(value.clamp(0.0, 1.0)),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn all_scores_present(&self, uvm_id: &Uuid) -> bool {
+        self.active_uvms.get(uvm_id).is_some_and(|entry| {
+            entry.scores.static_ai.is_some()
+                && entry.scores.esca.is_some()
+                && entry.scores.behavioral.is_some()
+        })
+    }
+
     pub fn remove_uvm(&self, uvm_id: &Uuid) -> Option<UvmState> {
         self.active_uvms.remove(uvm_id).map(|(_, v)| v)
     }
@@ -139,8 +173,7 @@ impl StateManager {
     }
 
     pub fn add_analysis(&self, analysis: PendingAnalysis) {
-        self.pending_analyses
-            .insert(analysis.request_id, analysis);
+        self.pending_analyses.insert(analysis.request_id, analysis);
     }
 
     pub fn remove_analysis(&self, request_id: &Uuid) -> Option<PendingAnalysis> {

@@ -1,3 +1,4 @@
+use grapht::CapabilityMap;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
@@ -23,41 +24,10 @@ pub struct BusConfig {
 
 impl BusConfig {
     pub fn from_capability_map(cap_json: &str) -> Result<Self, BusError> {
-        #[derive(Deserialize)]
-        struct CapabilityMap {
-            cpu_core_count: u32,
-            ram_total_gb: f64,
-            metadata: Metadata,
-            cpu: Cpu,
-            tpm: Tpm,
-            operating_system: Os,
-        }
-
-        #[derive(Deserialize)]
-        struct Metadata {
-            probe_id: String,
-        }
-
-        #[derive(Deserialize)]
-        struct Cpu {
-            features: Vec<String>,
-        }
-
-        #[derive(Deserialize)]
-        struct Tpm {
-            present: bool,
-            version: Option<String>,
-        }
-
-        #[derive(Deserialize)]
-        struct Os {
-            name: String,
-        }
-
         let cap: CapabilityMap =
             serde_json::from_str(cap_json).map_err(|e| BusError::ConfigError(e.to_string()))?;
 
-        let node_identity = cap.metadata.probe_id;
+        let node_identity = cap.metadata.probe_id.to_string();
         let hardware_aes_ni = cap.cpu.features.iter().any(|f| f == "aes");
         let hardware_sha_ni = cap.cpu.features.iter().any(|f| f == "sha");
 
@@ -68,7 +38,12 @@ impl BusConfig {
                 3
             } else if cap.cpu.features.iter().any(|f| f == "avx") {
                 2
-            } else if cap.cpu.features.iter().any(|f| f == "sse4.2" || f == "sse4.1") {
+            } else if cap
+                .cpu
+                .features
+                .iter()
+                .any(|f| f == "sse4.2" || f == "sse4.1")
+            {
                 1
             } else {
                 0

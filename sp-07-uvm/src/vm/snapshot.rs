@@ -30,7 +30,11 @@ impl SnapshotManager {
         }
     }
 
-    pub fn create_snapshot(&self, vm_id: Uuid, label: Option<&str>) -> Result<SnapshotId, UvmError> {
+    pub fn create_snapshot(
+        &self,
+        vm_id: Uuid,
+        label: Option<&str>,
+    ) -> Result<SnapshotId, UvmError> {
         let id = SnapshotId(Uuid::new_v4());
         let vm_dir = self.snapshot_dir.join(vm_id.to_string());
         let snap_dir = vm_dir.join(id.0.to_string());
@@ -61,7 +65,8 @@ impl SnapshotManager {
     }
 
     pub fn restore(&self, vm_id: Uuid, snapshot_id: SnapshotId) -> Result<(), UvmError> {
-        let snap_dir = self.snapshot_dir
+        let snap_dir = self
+            .snapshot_dir
             .join(vm_id.to_string())
             .join(snapshot_id.0.to_string());
 
@@ -71,19 +76,20 @@ impl SnapshotManager {
 
         let info_path = snap_dir.join("snapshot.json");
         if !info_path.exists() {
-            return Err(UvmError::RestoreFailed("snapshot metadata not found".into()));
+            return Err(UvmError::RestoreFailed(
+                "snapshot metadata not found".into(),
+            ));
         }
 
         Ok(())
     }
 
     pub fn delete_snapshot(&self, id: SnapshotId) -> Result<(), UvmError> {
-        for entry in fs::read_dir(&self.snapshot_dir).map_err(|e| {
-            UvmError::SnapshotFailed(format!("read snapshot dir: {}", e))
-        })? {
-            let entry = entry.map_err(|e| {
-                UvmError::SnapshotFailed(format!("read entry: {}", e))
-            })?;
+        for entry in fs::read_dir(&self.snapshot_dir)
+            .map_err(|e| UvmError::SnapshotFailed(format!("read snapshot dir: {}", e)))?
+        {
+            let entry =
+                entry.map_err(|e| UvmError::SnapshotFailed(format!("read entry: {}", e)))?;
             let snap_path = entry.path().join(id.0.to_string());
             if snap_path.exists() {
                 fs::remove_dir_all(&snap_path)

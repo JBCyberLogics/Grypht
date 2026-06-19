@@ -46,8 +46,7 @@ impl LinuxBackend {
         std::fs::create_dir_all(&sandbox_dir)
             .map_err(|e| UvmError::VmCreationFailed(format!("dir: {}", e)))?;
 
-        let (out_r, out_w) = pipe()
-            .map_err(|_| UvmError::VmCreationFailed("pipe".into()))?;
+        let (out_r, out_w) = pipe().map_err(|_| UvmError::VmCreationFailed("pipe".into()))?;
 
         let enable_networking = self.config.enable_networking;
         let mut stack = vec![0u8; 2 * 1024 * 1024];
@@ -95,8 +94,8 @@ impl LinuxBackend {
     pub fn destroy_vm(&self, id: Uuid) -> Result<(), UvmError> {
         if let Some(entry) = self.vms.get(&id) {
             if let Some(pid) = *entry.pid.lock() {
-            let _ = unsafe { libc::kill(pid as i32, libc::SIGKILL) };
-            let _ = waitpid(Pid::from_raw(pid as i32), None);
+                let _ = unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+                let _ = waitpid(Pid::from_raw(pid as i32), None);
             }
             let _ = std::fs::remove_dir_all(&entry.sandbox_dir);
         }
@@ -127,10 +126,8 @@ impl LinuxBackend {
         std::fs::set_permissions(&target_path, std::fs::Permissions::from_mode(0o755))
             .map_err(|e| UvmError::FileReadFailed(e.to_string()))?;
 
-        let (out_r, out_w) = pipe()
-            .map_err(|e| UvmError::VmStartFailed(e.to_string()))?;
-        let (err_r, err_w) = pipe()
-            .map_err(|e| UvmError::VmStartFailed(e.to_string()))?;
+        let (out_r, out_w) = pipe().map_err(|e| UvmError::VmStartFailed(e.to_string()))?;
+        let (err_r, err_w) = pipe().map_err(|e| UvmError::VmStartFailed(e.to_string()))?;
 
         let mut stack = vec![0u8; 2 * 1024 * 1024];
         let target_c = target_path.to_string_lossy().to_string();
@@ -237,8 +234,7 @@ impl LinuxBackend {
     pub fn read_file(&self, vm_id: Uuid, path: &Path) -> Result<Vec<u8>, UvmError> {
         if let Some(entry) = self.vms.get(&vm_id) {
             let full_path = entry.sandbox_dir.join(path);
-            std::fs::read(&full_path)
-                .map_err(|e| UvmError::FileReadFailed(e.to_string()))
+            std::fs::read(&full_path).map_err(|e| UvmError::FileReadFailed(e.to_string()))
         } else {
             Err(UvmError::VmStartFailed("VM not found".into()))
         }
@@ -251,8 +247,7 @@ impl LinuxBackend {
                 std::fs::create_dir_all(parent)
                     .map_err(|e| UvmError::FileReadFailed(e.to_string()))?;
             }
-            std::fs::write(&full_path, data)
-                .map_err(|e| UvmError::FileReadFailed(e.to_string()))
+            std::fs::write(&full_path, data).map_err(|e| UvmError::FileReadFailed(e.to_string()))
         } else {
             Err(UvmError::VmStartFailed("VM not found".into()))
         }

@@ -24,6 +24,12 @@ pub struct HeartbeatMonitor {
     components: DashMap<u32, ComponentHealth>,
 }
 
+impl Default for HeartbeatMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl HeartbeatMonitor {
     pub fn new() -> Self {
         HeartbeatMonitor {
@@ -61,9 +67,7 @@ impl HeartbeatMonitor {
 
         for id in keys {
             if let Some(mut entry) = self.components.get_mut(&id) {
-                let elapsed_ms = (now - entry.last_heartbeat)
-                    .num_milliseconds()
-                    .max(0) as u64;
+                let elapsed_ms = (now - entry.last_heartbeat).num_milliseconds().max(0) as u64;
                 let interval_ms = entry.heartbeat_interval_seconds * 1000;
 
                 if elapsed_ms > interval_ms * 3 {

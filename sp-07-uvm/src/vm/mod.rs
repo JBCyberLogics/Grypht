@@ -45,9 +45,9 @@ impl VmPool {
 
     pub fn allocate(&self) -> Result<VmHandle, UvmError> {
         let mut available = self.available.lock();
-        let handle = available.pop_front().ok_or_else(|| {
-            UvmError::ResourceExhausted("no available VMs in pool".into())
-        })?;
+        let handle = available
+            .pop_front()
+            .ok_or_else(|| UvmError::ResourceExhausted("no available VMs in pool".into()))?;
         let mut allocated = self.allocated.lock();
         allocated.push(handle.clone());
         Ok(handle)

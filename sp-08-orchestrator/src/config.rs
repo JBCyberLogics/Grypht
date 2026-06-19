@@ -36,11 +36,13 @@ impl OrchestratorConfig {
 
         let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4) as u8;
         let ram_total_gb = root["ram_total_gb"].as_f64().unwrap_or(4.0);
-        let platform = root["operating_system"]["name"].as_str()
+        let platform = root["operating_system"]["name"]
+            .as_str()
             .or_else(|| root["platform"].as_str())
-            .unwrap_or("linux").to_string();
+            .unwrap_or("linux")
+            .to_string();
 
-        let thread_pool_size = (cpu_core_count / 2).max(1).min(16);
+        let thread_pool_size = (cpu_core_count / 2).max(2).min(16);
         let event_buffer_capacity = if ram_total_gb >= 8.0 { 50000 } else { 10000 };
         let event_history_size = if ram_total_gb >= 16.0 { 50000 } else { 10000 };
 

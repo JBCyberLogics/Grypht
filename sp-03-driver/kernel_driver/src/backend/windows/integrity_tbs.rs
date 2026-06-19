@@ -93,7 +93,9 @@ fn tbs_check_available() -> bool {
         )
     };
     if status == 0i32 {
-        unsafe { Tbsi_Context_Close(h_context); }
+        unsafe {
+            Tbsi_Context_Close(h_context);
+        }
         true
     } else {
         false
@@ -109,10 +111,7 @@ struct TBS_CONTEXT_PARAMS2 {
 }
 
 extern "system" {
-    fn Tbsi_Context_Create(
-        context_params: *const std::ffi::c_void,
-        h_context: *mut usize,
-    ) -> i32;
+    fn Tbsi_Context_Create(context_params: *const std::ffi::c_void, h_context: *mut usize) -> i32;
 
     fn Tbsip_Submit_Command(
         h_context: usize,

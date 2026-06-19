@@ -57,15 +57,13 @@ impl CertificateManager {
     }
 
     pub fn get_certificate(&self) -> Certificate {
-        self.certificate
-            .clone()
-            .unwrap_or_else(|| Certificate {
-                node_id: self.config.node_identity.clone(),
-                public_key: vec![],
-                issued_at: Utc::now(),
-                expires_at: Utc::now(),
-                signature: vec![],
-            })
+        self.certificate.clone().unwrap_or_else(|| Certificate {
+            node_id: self.config.node_identity.clone(),
+            public_key: vec![],
+            issued_at: Utc::now(),
+            expires_at: Utc::now(),
+            signature: vec![],
+        })
     }
 
     pub fn get_certificate_status(&self) -> CertificateStatus {

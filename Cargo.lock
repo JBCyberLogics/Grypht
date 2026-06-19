@@ -801,6 +801,7 @@ dependencies = [
  "crossbeam-channel",
  "dashmap",
  "ecdsa",
+ "grapht",
  "hmac",
  "once_cell",
  "p256",
@@ -826,6 +827,8 @@ dependencies = [
  "bincode",
  "bitflags 2.13.0",
  "crc32fast",
+ "grapht",
+ "grypht_bus",
  "libc",
  "nix",
  "ntapi",
@@ -905,6 +908,7 @@ dependencies = [
  "bincode",
  "chrono",
  "dashmap",
+ "grapht",
  "grypht_bus",
  "lru",
  "once_cell",
@@ -955,6 +959,7 @@ name = "grypht_user_agent"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "grapht",
  "grypht_bus",
  "grypht_core",
  "nix",

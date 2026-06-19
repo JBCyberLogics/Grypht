@@ -24,17 +24,19 @@ impl EscaConfig {
         if cap_json.trim().is_empty() {
             return Ok(EscaConfig::default());
         }
-        let root: Value = serde_json::from_str(cap_json)
-            .map_err(|e| EscaError::ConfigInvalid(e.to_string()))?;
+        let root: Value =
+            serde_json::from_str(cap_json).map_err(|e| EscaError::ConfigInvalid(e.to_string()))?;
 
         let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4);
         let ram_total_gb = root["ram_total_gb"].as_f64().unwrap_or(4.0);
         let cpu_freq_mhz = root["cpu"]["frequency_mhz"].as_f64().unwrap_or(2400.0);
 
-        let bus_path = std::env::var("GRYPHT_BUS_SOCKET")
-            .unwrap_or_else(|_| root["bus_path"].as_str()
+        let bus_path = std::env::var("GRYPHT_BUS_SOCKET").unwrap_or_else(|_| {
+            root["bus_path"]
+                .as_str()
                 .unwrap_or("/var/run/grypht/bus.sock")
-                .to_string());
+                .to_string()
+        });
 
         let sampling_rate = if cpu_freq_mhz >= 3000.0 {
             1_000_000.0
@@ -58,7 +60,8 @@ impl EscaConfig {
 
         let detection_mode = "hybrid".into();
         let endpoint_id = root["endpoints"]["esca"]["id"].as_u64().unwrap_or(3) as u32;
-        let endpoint_name = root["endpoints"]["esca"]["name"].as_str()
+        let endpoint_name = root["endpoints"]["esca"]["name"]
+            .as_str()
             .unwrap_or("esca_engine")
             .to_string();
 
@@ -91,7 +94,8 @@ impl Default for EscaConfig {
             sample_interval_us: 2,
             scale_factor: 1e-5,
             detection_mode: "hybrid".into(),
-            bus_path: std::env::var("GRYPHT_BUS_SOCKET").unwrap_or_else(|_| "/var/run/grypht/bus.sock".into()),
+            bus_path: std::env::var("GRYPHT_BUS_SOCKET")
+                .unwrap_or_else(|_| "/var/run/grypht/bus.sock".into()),
             endpoint_id: 3,
             endpoint_name: "esca_engine".into(),
         }

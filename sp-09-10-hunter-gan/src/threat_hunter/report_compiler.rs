@@ -38,6 +38,12 @@ pub struct ThreatReport {
 
 pub struct ReportCompiler;
 
+impl Default for ReportCompiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ReportCompiler {
     pub fn new() -> Self {
         ReportCompiler
@@ -86,12 +92,13 @@ impl ReportCompiler {
     pub fn export_json(&self, report: &ThreatReport, path: &str) -> Result<(), HunterError> {
         let json = serde_json::to_string_pretty(report)
             .map_err(|e| HunterError::ReportCompilationFailed(e.to_string()))?;
-        fs::write(path, json)
-            .map_err(|e| HunterError::ReportCompilationFailed(e.to_string()))?;
+        fs::write(path, json).map_err(|e| HunterError::ReportCompilationFailed(e.to_string()))?;
         Ok(())
     }
 
     pub fn export_pdf(&self, _report: &ThreatReport, _path: &str) -> Result<(), HunterError> {
-        Err(HunterError::ReportCompilationFailed("PDF export not implemented".into()))
+        Err(HunterError::ReportCompilationFailed(
+            "PDF export not implemented".into(),
+        ))
     }
 }

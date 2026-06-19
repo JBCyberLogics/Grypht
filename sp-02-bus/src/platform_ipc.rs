@@ -110,11 +110,13 @@ async fn handle_connection(stream: UnixStream, router: Arc<MessageRouter>) -> Re
         }
 
         let mut payload = vec![0u8; length];
-        reader.read_exact(&mut payload).await
+        reader
+            .read_exact(&mut payload)
+            .await
             .map_err(|e| BusError::ConnectionError(e.to_string()))?;
 
-        let message: Message = bincode::deserialize(&payload)
-            .map_err(|e| BusError::InvalidMessage(e.to_string()))?;
+        let message: Message =
+            bincode::deserialize(&payload).map_err(|e| BusError::InvalidMessage(e.to_string()))?;
 
         if is_first_message {
             is_first_message = false;
@@ -145,8 +147,8 @@ async fn handle_connection(stream: UnixStream, router: Arc<MessageRouter>) -> Re
 
         let receipt = router.route(message)?;
 
-        let receipt_bytes = bincode::serialize(&receipt)
-            .map_err(|_e| BusError::SerializationError)?;
+        let receipt_bytes =
+            bincode::serialize(&receipt).map_err(|_e| BusError::SerializationError)?;
         let len = (receipt_bytes.len() as u32).to_be_bytes();
         let mut framed = Vec::with_capacity(4 + receipt_bytes.len());
         framed.extend_from_slice(&len);

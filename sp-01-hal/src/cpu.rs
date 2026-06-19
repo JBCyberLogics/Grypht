@@ -118,32 +118,78 @@ fn collect_features<R: CpuIdReader>(cpuid: &CpuId<R>) -> Vec<String> {
     let mut features = Vec::new();
 
     if let Some(feat) = cpuid.get_feature_info() {
-        if feat.has_aesni() { features.push("aes".into()); }
-        if feat.has_avx() { features.push("avx".into()); }
-        if feat.has_sse3() { features.push("sse3".into()); }
-        if feat.has_pclmulqdq() { features.push("pclmulqdq".into()); }
-        if feat.has_ssse3() { features.push("ssse3".into()); }
-        if feat.has_fma() { features.push("fma".into()); }
-        if feat.has_sse41() { features.push("sse4.1".into()); }
-        if feat.has_sse42() { features.push("sse4.2".into()); }
-        if feat.has_movbe() { features.push("movbe".into()); }
-        if feat.has_popcnt() { features.push("popcnt".into()); }
-        if feat.has_rdrand() { features.push("rdrand".into()); }
-        if feat.has_vmx() { features.push("vmx".into()); }
-        if feat.has_xsave() { features.push("xsave".into()); }
-        if feat.has_hypervisor() { features.push("hypervisor".into()); }
+        if feat.has_aesni() {
+            features.push("aes".into());
+        }
+        if feat.has_avx() {
+            features.push("avx".into());
+        }
+        if feat.has_sse3() {
+            features.push("sse3".into());
+        }
+        if feat.has_pclmulqdq() {
+            features.push("pclmulqdq".into());
+        }
+        if feat.has_ssse3() {
+            features.push("ssse3".into());
+        }
+        if feat.has_fma() {
+            features.push("fma".into());
+        }
+        if feat.has_sse41() {
+            features.push("sse4.1".into());
+        }
+        if feat.has_sse42() {
+            features.push("sse4.2".into());
+        }
+        if feat.has_movbe() {
+            features.push("movbe".into());
+        }
+        if feat.has_popcnt() {
+            features.push("popcnt".into());
+        }
+        if feat.has_rdrand() {
+            features.push("rdrand".into());
+        }
+        if feat.has_vmx() {
+            features.push("vmx".into());
+        }
+        if feat.has_xsave() {
+            features.push("xsave".into());
+        }
+        if feat.has_hypervisor() {
+            features.push("hypervisor".into());
+        }
     }
 
     if let Some(feat) = cpuid.get_extended_feature_info() {
-        if feat.has_bmi1() { features.push("bmi1".into()); }
-        if feat.has_bmi2() { features.push("bmi2".into()); }
-        if feat.has_avx2() { features.push("avx2".into()); }
-        if feat.has_sha() { features.push("sha".into()); }
-        if feat.has_hle() { features.push("hle".into()); }
-        if feat.has_rtm() { features.push("rtm".into()); }
-        if feat.has_rdseed() { features.push("rdseed".into()); }
-        if feat.has_adx() { features.push("adx".into()); }
-        if feat.has_avx512f() { features.push("avx512f".into()); }
+        if feat.has_bmi1() {
+            features.push("bmi1".into());
+        }
+        if feat.has_bmi2() {
+            features.push("bmi2".into());
+        }
+        if feat.has_avx2() {
+            features.push("avx2".into());
+        }
+        if feat.has_sha() {
+            features.push("sha".into());
+        }
+        if feat.has_hle() {
+            features.push("hle".into());
+        }
+        if feat.has_rtm() {
+            features.push("rtm".into());
+        }
+        if feat.has_rdseed() {
+            features.push("rdseed".into());
+        }
+        if feat.has_adx() {
+            features.push("adx".into());
+        }
+        if feat.has_avx512f() {
+            features.push("avx512f".into());
+        }
     }
 
     features

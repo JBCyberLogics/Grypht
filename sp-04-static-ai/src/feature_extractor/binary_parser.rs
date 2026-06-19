@@ -1,8 +1,8 @@
 use crate::error::StaticAIError;
 
-use goblin::pe::PE;
 use goblin::elf::Elf;
 use goblin::mach;
+use goblin::pe::PE;
 use goblin::Object;
 
 pub struct BinaryFeatures {
@@ -36,7 +36,10 @@ fn shannon_entropy(data: &[u8]) -> f64 {
     })
 }
 
-fn pe_section_data<'a>(section: &goblin::pe::section_table::SectionTable, bytes: &'a [u8]) -> &'a [u8] {
+fn pe_section_data<'a>(
+    section: &goblin::pe::section_table::SectionTable,
+    bytes: &'a [u8],
+) -> &'a [u8] {
     let start = section.pointer_to_raw_data as usize;
     let size = section.size_of_raw_data as usize;
     if start + size > bytes.len() {
@@ -57,17 +60,22 @@ fn elf_section_data<'a>(shdr: &goblin::elf::SectionHeader, bytes: &'a [u8]) -> &
 }
 
 pub fn parse_pe(data: &[u8]) -> Result<BinaryFeatures, StaticAIError> {
-    let pe = PE::parse(data).map_err(|e| StaticAIError::FeatureExtractionFailed(format!("PE: {}", e)))?;
+    let pe = PE::parse(data)
+        .map_err(|e| StaticAIError::FeatureExtractionFailed(format!("PE: {}", e)))?;
 
     let num_sections = pe.sections.len() as u32;
     let entry_point_rva = pe.entry as u64;
     let image_base = pe.image_base as u64;
 
-    let section_alignment = pe.header.optional_header
+    let section_alignment = pe
+        .header
+        .optional_header
         .as_ref()
         .map(|opt| opt.windows_fields.section_alignment)
         .unwrap_or(0);
-    let file_alignment = pe.header.optional_header
+    let file_alignment = pe
+        .header
+        .optional_header
         .as_ref()
         .map(|opt| opt.windows_fields.file_alignment)
         .unwrap_or(0);
@@ -81,12 +89,16 @@ pub fn parse_pe(data: &[u8]) -> Result<BinaryFeatures, StaticAIError> {
 
     let overlay_size = 0;
 
-    let code_section_entropy = pe.sections.iter()
+    let code_section_entropy = pe
+        .sections
+        .iter()
         .filter(|s| s.characteristics & 0x20_000_000 != 0)
         .map(|s| shannon_entropy(pe_section_data(s, data)))
         .fold(0.0f64, f64::max);
 
-    let data_section_entropy = pe.sections.iter()
+    let data_section_entropy = pe
+        .sections
+        .iter()
         .filter(|s| s.characteristics & 0x20_000_000 == 0)
         .map(|s| shannon_entropy(pe_section_data(s, data)))
         .fold(0.0f64, f64::max);
@@ -108,32 +120,46 @@ pub fn parse_pe(data: &[u8]) -> Result<BinaryFeatures, StaticAIError> {
 }
 
 pub fn parse_elf(data: &[u8]) -> Result<BinaryFeatures, StaticAIError> {
-    let elf = Elf::parse(data).map_err(|e| StaticAIError::FeatureExtractionFailed(format!("ELF: {}", e)))?;
+    let elf = Elf::parse(data)
+        .map_err(|e| StaticAIError::FeatureExtractionFailed(format!("ELF: {}", e)))?;
 
     let num_sections = elf.section_headers.len() as u32;
     let entry_point_rva = elf.entry;
-    let image_base = elf.program_headers.first().map(|ph| ph.p_vaddr).unwrap_or(0);
+    let image_base = elf
+        .program_headers
+        .first()
+        .map(|ph| ph.p_vaddr)
+        .unwrap_or(0);
 
-    let section_alignment = elf.section_headers.first().map(|s| s.sh_addralign as u32).unwrap_or(0);
+    let section_alignment = elf
+        .section_headers
+        .first()
+        .map(|s| s.sh_addralign as u32)
+        .unwrap_or(0);
 
     let import_count = elf.dynsyms.len() as u32;
 
-    let tls_present = elf.section_headers.iter().any(|s| {
-        s.sh_flags & goblin::elf::section_header::SHF_TLS as u64 != 0
-    });
+    let tls_present = elf
+        .section_headers
+        .iter()
+        .any(|s| s.sh_flags & goblin::elf::section_header::SHF_TLS as u64 != 0);
 
     let digital_signature_present = elf.section_headers.iter().any(|s| {
-        elf.shdr_strtab.get_at(s.sh_name as usize).map_or(false, |n| {
-            n == ".note.gnu.build-id" || n == ".gnu.hash"
-        })
+        elf.shdr_strtab
+            .get_at(s.sh_name)
+            .is_some_and(|n| n == ".note.gnu.build-id" || n == ".gnu.hash")
     });
 
-    let code_section_entropy = elf.section_headers.iter()
+    let code_section_entropy = elf
+        .section_headers
+        .iter()
         .filter(|s| s.sh_flags & 0x6 != 0)
         .map(|s| shannon_entropy(elf_section_data(s, data)))
         .fold(0.0f64, f64::max);
 
-    let data_section_entropy = elf.section_headers.iter()
+    let data_section_entropy = elf
+        .section_headers
+        .iter()
         .filter(|s| s.sh_flags & 0x6 == 0)
         .map(|s| shannon_entropy(elf_section_data(s, data)))
         .fold(0.0f64, f64::max);
@@ -158,35 +184,37 @@ pub fn parse_macho(data: &[u8]) -> Result<BinaryFeatures, StaticAIError> {
     let macho = mach::MachO::parse(data, 0)
         .map_err(|e| StaticAIError::FeatureExtractionFailed(format!("Mach-O: {}", e)))?;
 
-    let num_sections = macho.segments.iter()
+    let num_sections = macho
+        .segments
+        .iter()
         .filter_map(|seg| seg.sections().ok())
-        .flat_map(|sections| sections)
+        .flatten()
         .count() as u32;
 
     let entry_point_rva = macho.entry;
 
-    let section_alignment = macho.segments.iter()
+    let section_alignment = macho
+        .segments
+        .iter()
         .filter_map(|seg| seg.sections().ok())
-        .flat_map(|sections| sections)
+        .flatten()
         .map(|(s, _)| s.align)
         .next()
         .map(|align| 1u32 << align)
         .unwrap_or(0);
 
-    let import_count = macho.imports()
-        .map(|i| i.len() as u32)
-        .unwrap_or(0);
+    let import_count = macho.imports().map(|i| i.len() as u32).unwrap_or(0);
 
-    let export_count = macho.exports()
-        .map(|e| e.len() as u32)
-        .unwrap_or(0);
+    let export_count = macho.exports().map(|e| e.len() as u32).unwrap_or(0);
 
-    let digital_signature_present = macho.segments.iter()
+    let digital_signature_present = macho
+        .segments
+        .iter()
         .filter_map(|seg| seg.sections().ok())
-        .flat_map(|sections| sections)
+        .flatten()
         .any(|(s, _)| {
-            s.segname().map_or(false, |n| n == "__LINKEDIT") &&
-            s.name().map_or(false, |n| n == "__code_signature")
+            s.segname().is_ok_and(|n| n == "__LINKEDIT")
+                && s.name().is_ok_and(|n| n == "__code_signature")
         });
 
     let mut code_section_entropy = 0.0f64;

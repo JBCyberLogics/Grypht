@@ -27,6 +27,12 @@ pub struct GapReporter {
     gap_history: std::sync::Mutex<Vec<GapRecord>>,
 }
 
+impl Default for GapReporter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl GapReporter {
     pub fn new() -> Self {
         GapReporter {
@@ -34,11 +40,20 @@ impl GapReporter {
         }
     }
 
-    pub fn report_gap(&self, variant_path: &PathBuf, detection_results: &DetectionTestResult) -> Result<(), HunterError> {
+    pub fn report_gap(
+        &self,
+        variant_path: &PathBuf,
+        detection_results: &DetectionTestResult,
+    ) -> Result<(), HunterError> {
         let record = GapRecord {
             timestamp: chrono::Utc::now().timestamp(),
             variant_path: variant_path.to_string_lossy().to_string(),
-            evasion_type: if !detection_results.detected { "undetected" } else { "partial" }.into(),
+            evasion_type: if !detection_results.detected {
+                "undetected"
+            } else {
+                "partial"
+            }
+            .into(),
             detection_scores: detection_results.clone(),
             retraining_triggered: !detection_results.detected,
         };

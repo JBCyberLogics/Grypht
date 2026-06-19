@@ -1,5 +1,11 @@
 pub struct StatisticalAnalyzer;
 
+impl Default for StatisticalAnalyzer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl StatisticalAnalyzer {
     pub fn new() -> Self {
         StatisticalAnalyzer
@@ -19,7 +25,8 @@ impl StatisticalAnalyzer {
             0.0
         };
         let kurtosis = if variance > 0.0 {
-            data.iter().map(|&x| (x as f64 - mean).powi(4)).sum::<f64>() / (n * variance.powi(2)) - 3.0
+            data.iter().map(|&x| (x as f64 - mean).powi(4)).sum::<f64>() / (n * variance.powi(2))
+                - 3.0
         } else {
             0.0
         };
@@ -49,8 +56,16 @@ impl StatisticalAnalyzer {
         }
         let mean1 = sample_a.iter().map(|&x| x as f64).sum::<f64>() / n1;
         let mean2 = sample_b.iter().map(|&x| x as f64).sum::<f64>() / n2;
-        let var1 = sample_a.iter().map(|&x| (x as f64 - mean1).powi(2)).sum::<f64>() / (n1 - 1.0);
-        let var2 = sample_b.iter().map(|&x| (x as f64 - mean2).powi(2)).sum::<f64>() / (n2 - 1.0);
+        let var1 = sample_a
+            .iter()
+            .map(|&x| (x as f64 - mean1).powi(2))
+            .sum::<f64>()
+            / (n1 - 1.0);
+        let var2 = sample_b
+            .iter()
+            .map(|&x| (x as f64 - mean2).powi(2))
+            .sum::<f64>()
+            / (n2 - 1.0);
         let pooled_se = ((var1 / n1) + (var2 / n2)).sqrt();
         if pooled_se == 0.0 {
             0.0

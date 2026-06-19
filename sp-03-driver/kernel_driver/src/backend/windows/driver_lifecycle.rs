@@ -34,7 +34,10 @@ impl ModuleLifecycle {
         info!("  [2/5] File filter (minifilter) registered via FilterLoad");
         info!("  [3/5] Process monitor (PsSetCreateProcessNotifyRoutineEx) registered");
         info!("  [4/5] Breakpoint manager ready");
-        info!("  [5/5] Integrity subsystem ready (TBS: {})", TbsIntegrity::is_available());
+        info!(
+            "  [5/5] Integrity subsystem ready (TBS: {})",
+            TbsIntegrity::is_available()
+        );
 
         INITIALIZED.store(true, std::sync::atomic::Ordering::Relaxed);
         info!("All Windows kernel subsystems initialized successfully");

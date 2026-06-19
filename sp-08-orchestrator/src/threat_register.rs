@@ -34,6 +34,12 @@ pub struct ThreatRegister {
     events: DashMap<Uuid, EventSummary>,
 }
 
+impl Default for ThreatRegister {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ThreatRegister {
     pub fn new() -> Self {
         ThreatRegister {
@@ -51,10 +57,7 @@ impl ThreatRegister {
     }
 
     pub fn list(&self) -> Vec<ThreatRecord> {
-        self.threats
-            .iter()
-            .map(|e| e.value().clone())
-            .collect()
+        self.threats.iter().map(|e| e.value().clone()).collect()
     }
 
     pub fn count(&self) -> usize {
@@ -72,18 +75,13 @@ impl ThreatRegister {
         let now = Utc::now();
         self.threats
             .iter()
-            .filter(|e| {
-                e.detection_timestamp.date_naive() == now.date_naive()
-            })
+            .filter(|e| e.detection_timestamp.date_naive() == now.date_naive())
             .count()
     }
 
     pub fn get_latest(&self, n: usize) -> Vec<ThreatRecord> {
-        let mut records: Vec<ThreatRecord> = self
-            .threats
-            .iter()
-            .map(|e| e.value().clone())
-            .collect();
+        let mut records: Vec<ThreatRecord> =
+            self.threats.iter().map(|e| e.value().clone()).collect();
         records.sort_by(|a, b| b.detection_timestamp.cmp(&a.detection_timestamp));
         records.truncate(n);
         records

@@ -13,11 +13,16 @@ const ENDPOINT_NAME: &str = "static_ai_engine";
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .json()
         .init();
 
-    info!(endpoint_name = ENDPOINT_NAME, "Grypht Static AI Analysis Engine starting");
+    info!(
+        endpoint_name = ENDPOINT_NAME,
+        "Grypht Static AI Analysis Engine starting"
+    );
 
     let cap_json = match std::fs::read_to_string("/var/lib/grypht/capability_map.json") {
         Ok(s) => s,
@@ -98,7 +103,8 @@ async fn main() {
                     "Received analysis request"
                 );
 
-                let result = process_analysis_request(&req, &extractor, &mut model_mgr, &cache, &config);
+                let result =
+                    process_analysis_request(&req, &extractor, &mut model_mgr, &cache, &config);
 
                 match result {
                     Ok(payload) => {

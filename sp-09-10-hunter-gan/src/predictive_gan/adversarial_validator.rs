@@ -24,11 +24,17 @@ impl AdversarialValidator {
         AdversarialValidator { bus_tx }
     }
 
-    pub fn validate_variant(&self, variant_path: &PathBuf) -> Result<ValidationResult, HunterError> {
+    pub fn validate_variant(
+        &self,
+        variant_path: &PathBuf,
+    ) -> Result<ValidationResult, HunterError> {
         let path_str = variant_path.to_string_lossy().to_string();
 
         if !variant_path.exists() {
-            return Err(HunterError::GanVariantInvalid(format!("Variant not found: {}", path_str)));
+            return Err(HunterError::GanVariantInvalid(format!(
+                "Variant not found: {}",
+                path_str
+            )));
         }
 
         Ok(ValidationResult {
@@ -40,7 +46,10 @@ impl AdversarialValidator {
         })
     }
 
-    pub fn validate_batch(&self, variants: &[PathBuf]) -> Result<Vec<ValidationResult>, HunterError> {
+    pub fn validate_batch(
+        &self,
+        variants: &[PathBuf],
+    ) -> Result<Vec<ValidationResult>, HunterError> {
         let results: Vec<ValidationResult> = variants
             .iter()
             .map(|v| self.validate_variant(v))

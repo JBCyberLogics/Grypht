@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
-use crate::error::BusError;
 use crate::endpoint_registry::EndpointId;
+use crate::error::BusError;
 use crate::message::{Message, MessageReceipt};
 
 pub type SealedMessage = Message;
@@ -76,7 +76,9 @@ impl MessageRouter {
     pub async fn receive_for(&self, endpoint: EndpointId) -> Result<SealedMessage, BusError> {
         let mut rx = {
             let mut recvs = self.receivers.write();
-            recvs.remove(&endpoint).ok_or(BusError::EndpointNotFound(endpoint))?
+            recvs
+                .remove(&endpoint)
+                .ok_or(BusError::EndpointNotFound(endpoint))?
         };
         let msg = rx.recv().await.ok_or(BusError::ShuttingDown)?;
         {

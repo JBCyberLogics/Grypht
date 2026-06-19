@@ -29,8 +29,8 @@ impl UvmConfig {
                 max_concurrent_executions: 4,
             });
         }
-        let root: Value = serde_json::from_str(cap_json)
-            .map_err(|e| UvmError::ConfigInvalid(e.to_string()))?;
+        let root: Value =
+            serde_json::from_str(cap_json).map_err(|e| UvmError::ConfigInvalid(e.to_string()))?;
 
         let cpu_core_count = root["cpu_core_count"].as_u64().unwrap_or(4);
         let ram_total_gb = root["ram_total_gb"].as_f64().unwrap_or(4.0);

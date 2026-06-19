@@ -23,6 +23,12 @@ pub struct ProcessTree {
     processes: DashMap<u32, ProcessInfo>,
 }
 
+impl Default for ProcessTree {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProcessTree {
     pub fn new() -> Self {
         ProcessTree {

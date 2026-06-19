@@ -66,13 +66,7 @@ impl Message {
     }
 
     pub fn heartbeat(sender_id: u32) -> Self {
-        Message::new(
-            MessageType::Heartbeat,
-            sender_id,
-            0,
-            Vec::new(),
-            Vec::new(),
-        )
+        Message::new(MessageType::Heartbeat, sender_id, 0, Vec::new(), Vec::new())
     }
 
     pub fn to_bytes(&self) -> Result<Vec<u8>, bincode::Error> {

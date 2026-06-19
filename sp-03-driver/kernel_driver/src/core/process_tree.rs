@@ -6,6 +6,12 @@ pub struct ProcessTree {
     children: Mutex<HashMap<u32, Vec<u32>>>,
 }
 
+impl Default for ProcessTree {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProcessTree {
     pub fn new() -> Self {
         ProcessTree {
