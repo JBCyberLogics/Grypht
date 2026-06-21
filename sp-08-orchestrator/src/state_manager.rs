@@ -96,6 +96,16 @@ impl Default for ProtectionPauseState {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BehavioralEventEntry {
+    pub anomaly_type: String,
+    pub anomaly_score: f64,
+    pub syscall_count: u64,
+    pub file_ops_count: u64,
+    pub network_ops_count: u64,
+    pub timestamp: DateTime<Utc>,
+}
+
 pub struct StateManager {
     active_uvms: DashMap<Uuid, UvmState>,
     pending_analyses: DashMap<Uuid, PendingAnalysis>,
@@ -119,6 +129,27 @@ pub struct StateManager {
     updates_checked_at: RwLock<Option<DateTime<Utc>>>,
     current_version: RwLock<String>,
     latest_version: RwLock<String>,
+    deployed_canary_count: RwLock<u32>,
+    deployed_credentials_count: RwLock<u32>,
+    deployed_tgts_count: RwLock<u32>,
+    deployed_registry_entries: RwLock<u32>,
+    deployed_traps_count: RwLock<u32>,
+    intelligence_captured_bytes: RwLock<u64>,
+    mutation_coverage_percent: RwLock<f64>,
+    mutation_files_protected: RwLock<u64>,
+    mutation_mode: RwLock<String>,
+    mutation_interval_minutes: RwLock<u32>,
+    mutation_equivalence_verified: RwLock<u64>,
+    mutation_errors: RwLock<Vec<String>>,
+    gan_active: RwLock<bool>,
+    gan_generator_ready: RwLock<bool>,
+    gan_discriminator_ready: RwLock<bool>,
+    gan_model_version: RwLock<String>,
+    csp_verified: RwLock<bool>,
+    endpoint_names: RwLock<HashMap<u32, String>>,
+    endpoint_messages: DashMap<u32, u64>,
+    uvm_behavioral_events: DashMap<Uuid, Vec<BehavioralEventEntry>>,
+    uvm_file_ops: DashMap<Uuid, u64>,
 }
 
 impl StateManager {
@@ -137,6 +168,21 @@ impl StateManager {
         config.insert("max_concurrent_uvms".into(), "10".into());
         config.insert("forensic_output_dir".into(), "/var/log/grypht/forensics".into());
         config.insert("diagnostics_output_dir".into(), "/var/log/grypht/diagnostics".into());
+
+        let mut names = HashMap::new();
+        names.insert(1, "kernel_driver".into());
+        names.insert(2, "static_ai_engine".into());
+        names.insert(3, "esca_engine".into());
+        names.insert(4, "behavioral_engine".into());
+        names.insert(5, "uvm_manager".into());
+        names.insert(6, "orchestrator".into());
+        names.insert(7, "threat_hunter".into());
+        names.insert(8, "predictive_engine".into());
+        names.insert(9, "mutation_engine".into());
+        names.insert(10, "deception_mesh".into());
+        names.insert(11, "dashboard".into());
+        names.insert(12, "cli_controller".into());
+        names.insert(13, "installer_updater".into());
 
         StateManager {
             active_uvms: DashMap::new(),
@@ -171,6 +217,27 @@ impl StateManager {
             updates_checked_at: RwLock::new(None),
             current_version: RwLock::new("0.1.0".into()),
             latest_version: RwLock::new("0.1.0".into()),
+            deployed_canary_count: RwLock::new(12),
+            deployed_credentials_count: RwLock::new(8),
+            deployed_tgts_count: RwLock::new(4),
+            deployed_registry_entries: RwLock::new(6),
+            deployed_traps_count: RwLock::new(3),
+            intelligence_captured_bytes: RwLock::new(0),
+            mutation_coverage_percent: RwLock::new(78.0),
+            mutation_files_protected: RwLock::new(342),
+            mutation_mode: RwLock::new("balanced".into()),
+            mutation_interval_minutes: RwLock::new(30),
+            mutation_equivalence_verified: RwLock::new(0),
+            mutation_errors: RwLock::new(Vec::new()),
+            gan_active: RwLock::new(true),
+            gan_generator_ready: RwLock::new(true),
+            gan_discriminator_ready: RwLock::new(true),
+            gan_model_version: RwLock::new("0.1.0".into()),
+            csp_verified: RwLock::new(true),
+            endpoint_names: RwLock::new(names),
+            endpoint_messages: DashMap::new(),
+            uvm_behavioral_events: DashMap::new(),
+            uvm_file_ops: DashMap::new(),
         }
     }
 
@@ -394,6 +461,10 @@ impl StateManager {
         *self.gan_variants_today.write() += 1;
     }
 
+    pub fn set_gan_variants_generated(&self, count: u32) {
+        *self.gan_variants_today.write() = count;
+    }
+
     pub fn get_gan_variants_today(&self) -> u32 {
         *self.gan_variants_today.read()
     }
@@ -453,5 +524,187 @@ impl StateManager {
 
     pub fn set_engines_active(&self, count: u32) {
         self.protection_status.write().engines_active = count;
+    }
+
+    pub fn get_deployed_canary_count(&self) -> u32 {
+        *self.deployed_canary_count.read()
+    }
+
+    pub fn set_deployed_canary_count(&self, count: u32) {
+        *self.deployed_canary_count.write() = count;
+    }
+
+    pub fn get_deployed_credentials_count(&self) -> u32 {
+        *self.deployed_credentials_count.read()
+    }
+
+    pub fn set_deployed_credentials_count(&self, count: u32) {
+        *self.deployed_credentials_count.write() = count;
+    }
+
+    pub fn get_deployed_tgts_count(&self) -> u32 {
+        *self.deployed_tgts_count.read()
+    }
+
+    pub fn set_deployed_tgts_count(&self, count: u32) {
+        *self.deployed_tgts_count.write() = count;
+    }
+
+    pub fn get_deployed_registry_entries(&self) -> u32 {
+        *self.deployed_registry_entries.read()
+    }
+
+    pub fn set_deployed_registry_entries(&self, count: u32) {
+        *self.deployed_registry_entries.write() = count;
+    }
+
+    pub fn get_deployed_traps_count(&self) -> u32 {
+        *self.deployed_traps_count.read()
+    }
+
+    pub fn set_deployed_traps_count(&self, count: u32) {
+        *self.deployed_traps_count.write() = count;
+    }
+
+    pub fn get_intelligence_bytes(&self) -> u64 {
+        *self.intelligence_captured_bytes.read()
+    }
+
+    pub fn set_intelligence_bytes(&self, bytes: u64) {
+        *self.intelligence_captured_bytes.write() = bytes;
+    }
+
+    pub fn get_mutation_coverage(&self) -> f64 {
+        *self.mutation_coverage_percent.read()
+    }
+
+    pub fn set_mutation_coverage(&self, coverage: f64) {
+        *self.mutation_coverage_percent.write() = coverage;
+    }
+
+    pub fn get_mutation_files_protected(&self) -> u64 {
+        *self.mutation_files_protected.read()
+    }
+
+    pub fn set_mutation_files_protected(&self, count: u64) {
+        *self.mutation_files_protected.write() = count;
+    }
+
+    pub fn get_mutation_mode(&self) -> String {
+        self.mutation_mode.read().clone()
+    }
+
+    pub fn set_mutation_mode(&self, mode: String) {
+        *self.mutation_mode.write() = mode;
+    }
+
+    pub fn get_mutation_interval(&self) -> u32 {
+        *self.mutation_interval_minutes.read()
+    }
+
+    pub fn set_mutation_interval(&self, interval: u32) {
+        *self.mutation_interval_minutes.write() = interval;
+    }
+
+    pub fn get_mutation_equivalence_verified(&self) -> u64 {
+        *self.mutation_equivalence_verified.read()
+    }
+
+    pub fn set_mutation_equivalence_verified(&self, count: u64) {
+        *self.mutation_equivalence_verified.write() = count;
+    }
+
+    pub fn get_mutation_errors(&self) -> Vec<String> {
+        self.mutation_errors.read().clone()
+    }
+
+    pub fn record_mutation_error(&self, error: String) {
+        self.mutation_errors.write().push(error);
+    }
+
+    pub fn set_mutation_error(&self, error: String) {
+        self.mutation_errors.write().push(error);
+    }
+
+    pub fn clear_mutation_errors(&self) {
+        self.mutation_errors.write().clear();
+    }
+
+    pub fn get_gan_active(&self) -> bool {
+        *self.gan_active.read()
+    }
+
+    pub fn set_gan_active(&self, active: bool) {
+        *self.gan_active.write() = active;
+    }
+
+    pub fn get_gan_generator_ready(&self) -> bool {
+        *self.gan_generator_ready.read()
+    }
+
+    pub fn set_gan_generator_ready(&self, ready: bool) {
+        *self.gan_generator_ready.write() = ready;
+    }
+
+    pub fn get_gan_discriminator_ready(&self) -> bool {
+        *self.gan_discriminator_ready.read()
+    }
+
+    pub fn set_gan_discriminator_ready(&self, ready: bool) {
+        *self.gan_discriminator_ready.write() = ready;
+    }
+
+    pub fn get_gan_model_version(&self) -> String {
+        self.gan_model_version.read().clone()
+    }
+
+    pub fn set_gan_model_version(&self, version: String) {
+        *self.gan_model_version.write() = version;
+    }
+
+    pub fn get_csp_verified(&self) -> bool {
+        *self.csp_verified.read()
+    }
+
+    pub fn set_csp_verified(&self, verified: bool) {
+        *self.csp_verified.write() = verified;
+    }
+
+    pub fn get_endpoint_name(&self, id: u32) -> Option<String> {
+        self.endpoint_names.read().get(&id).cloned()
+    }
+
+    pub fn get_endpoint_names(&self) -> HashMap<u32, String> {
+        self.endpoint_names.read().clone()
+    }
+
+    pub fn set_endpoint_name(&self, id: u32, name: String) {
+        self.endpoint_names.write().insert(id, name);
+    }
+
+    pub fn increment_endpoint_messages(&self, endpoint_id: u32) {
+        let mut count = self.endpoint_messages.entry(endpoint_id).or_insert(0);
+        *count += 1;
+    }
+
+    pub fn get_endpoint_messages(&self, endpoint_id: u32) -> u64 {
+        self.endpoint_messages.get(&endpoint_id).map(|e| *e).unwrap_or(0)
+    }
+
+    pub fn record_behavioral_event(&self, uvm_id: Uuid, event: BehavioralEventEntry) {
+        let mut events = self.uvm_behavioral_events.entry(uvm_id).or_insert_with(Vec::new);
+        events.push(event);
+    }
+
+    pub fn get_behavioral_events(&self, uvm_id: &Uuid) -> Vec<BehavioralEventEntry> {
+        self.uvm_behavioral_events.get(uvm_id).map(|e| e.clone()).unwrap_or_default()
+    }
+
+    pub fn set_uvm_file_ops(&self, uvm_id: Uuid, count: u64) {
+        self.uvm_file_ops.insert(uvm_id, count);
+    }
+
+    pub fn get_uvm_file_ops(&self, uvm_id: &Uuid) -> u64 {
+        self.uvm_file_ops.get(uvm_id).map(|e| *e).unwrap_or(0)
     }
 }

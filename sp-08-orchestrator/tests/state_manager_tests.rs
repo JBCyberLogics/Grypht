@@ -215,20 +215,24 @@ fn test_get_process_tree() {
 #[test]
 fn test_add_threat_increments_today() {
     let sm = make_state_manager();
-    let rec = grypht_orchestrator::ThreatRecord {
-        threat_id: Uuid::new_v4(),
-        uvm_id: Uuid::new_v4(),
-        classification: "test".into(),
-        severity: "high".into(),
-        file_hash: "hash".into(),
-        file_path: "/tmp/test".into(),
-        detection_timestamp: Utc::now(),
-        detection_methods: vec!["static".into()],
-        fused_score: 0.9,
-        containment_success: false,
-        forensic_path: None,
-        mitre_techniques: Vec::new(),
-    };
+        let rec = grypht_orchestrator::ThreatRecord {
+            threat_id: Uuid::new_v4(),
+            uvm_id: Uuid::new_v4(),
+            classification: "test".into(),
+            severity: "high".into(),
+            file_hash: "hash".into(),
+            file_path: "/tmp/test".into(),
+            detection_timestamp: Utc::now(),
+            detection_methods: vec!["static".into()],
+            fused_score: 0.9,
+            static_ai_score: 0.8,
+            esca_score: 0.75,
+            behavioral_score: 0.7,
+            files_affected: 1,
+            containment_success: false,
+            forensic_path: None,
+            mitre_techniques: Vec::new(),
+        };
     let before = sm.get_protection_status().threats_today;
     sm.add_threat(rec);
     let after = sm.get_protection_status().threats_today;

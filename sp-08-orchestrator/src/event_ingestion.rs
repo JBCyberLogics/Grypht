@@ -110,6 +110,37 @@ struct HeartbeatWire {
     pub interval_seconds: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct DeployStateWire {
+    pub canary_count: u32,
+    pub credentials_count: u32,
+    pub tgts_count: u32,
+    pub registry_entries: u32,
+    pub traps_count: u32,
+    pub intelligence_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct MutationStateWire {
+    pub coverage_percent: f64,
+    pub files_protected: u64,
+    pub mode: String,
+    pub interval_minutes: u32,
+    pub equivalence_verified: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct GanStateWire {
+    pub active: bool,
+    pub generator_ready: bool,
+    pub discriminator_ready: bool,
+    pub model_version: String,
+    pub variants_generated: u32,
+    pub evasion_rate: f64,
+    pub gaps_identified: u32,
+}
+
 pub struct EventIngestion {
     bus: Arc<BusCore>,
     fusion: Arc<BayesianFusion>,
@@ -206,6 +237,8 @@ impl EventIngestion {
                     cache.put(dedup_key, Instant::now());
                 }
 
+                self.state_manager.increment_endpoint_messages(msg.header.sender_id);
+
                 if let Ok(file_evt) = bincode::deserialize::<FileEventWire>(&msg.payload) {
                     return self.handle_file_event(file_evt).await;
                 }
@@ -226,6 +259,15 @@ impl EventIngestion {
                 }
                 if let Ok(bp_evt) = bincode::deserialize::<BreakpointEventWire>(&msg.payload) {
                     return self.handle_breakpoint_event(bp_evt).await;
+                }
+                if let Ok(deploy) = bincode::deserialize::<DeployStateWire>(&msg.payload) {
+                    return self.handle_deploy_state(deploy);
+                }
+                if let Ok(mutation) = bincode::deserialize::<MutationStateWire>(&msg.payload) {
+                    return self.handle_mutation_state(mutation);
+                }
+                if let Ok(gan) = bincode::deserialize::<GanStateWire>(&msg.payload) {
+                    return self.handle_gan_state(gan);
                 }
 
                 warn!(
@@ -418,6 +460,20 @@ impl EventIngestion {
         self.state_manager
             .update_uvm_score(&result.uvm_id, "behavioral", result.anomaly_score);
 
+        self.state_manager.set_uvm_file_ops(result.uvm_id, result.file_ops_count);
+
+        self.state_manager.record_behavioral_event(
+            result.uvm_id,
+            crate::state_manager::BehavioralEventEntry {
+                anomaly_type: result.anomaly_type,
+                anomaly_score: result.anomaly_score,
+                syscall_count: result.syscall_count,
+                file_ops_count: result.file_ops_count,
+                network_ops_count: result.network_ops_count,
+                timestamp: Utc::now(),
+            },
+        );
+
         if self.state_manager.all_scores_present(&result.uvm_id) {
             self.check_fusion_readiness(result.uvm_id).await;
         }
@@ -533,6 +589,10 @@ impl EventIngestion {
                             detection_timestamp: Utc::now(),
                             detection_methods: vec!["canary_breakpoint".into()],
                             fused_score: fusion_result.fused_score,
+                            static_ai_score: 0.0,
+                            esca_score: 0.0,
+                            behavioral_score: 0.0,
+                            files_affected: 1,
                             containment_success: result.success,
                             forensic_path: None,
                             mitre_techniques: Vec::new(),
@@ -559,6 +619,62 @@ impl EventIngestion {
             self.heartbeat_monitor
                 .record_heartbeat(msg.header.sender_id);
         }
+        Ok(())
+    }
+
+    fn handle_deploy_state(&self, state: DeployStateWire) -> Result<(), OrchestratorError> {
+        info!("Received deploy state update");
+        self.state_manager
+            .set_deployed_canary_count(state.canary_count);
+        self.state_manager
+            .set_deployed_credentials_count(state.credentials_count);
+        self.state_manager.set_deployed_tgts_count(state.tgts_count);
+        self.state_manager
+            .set_deployed_registry_entries(state.registry_entries);
+        self.state_manager.set_deployed_traps_count(state.traps_count);
+        self.state_manager
+            .set_intelligence_bytes(state.intelligence_bytes);
+        Ok(())
+    }
+
+    fn handle_mutation_state(&self, state: MutationStateWire) -> Result<(), OrchestratorError> {
+        info!(
+            coverage = state.coverage_percent,
+            "Received mutation state update"
+        );
+        self.state_manager
+            .set_mutation_coverage(state.coverage_percent);
+        self.state_manager
+            .set_mutation_files_protected(state.files_protected);
+        self.state_manager.set_mutation_mode(state.mode);
+        self.state_manager
+            .set_mutation_interval(state.interval_minutes);
+        self.state_manager
+            .set_mutation_equivalence_verified(state.equivalence_verified);
+        if let Some(err) = state.error {
+            self.state_manager.set_mutation_error(err);
+        }
+        Ok(())
+    }
+
+    fn handle_gan_state(&self, state: GanStateWire) -> Result<(), OrchestratorError> {
+        info!(
+            model = state.model_version,
+            active = state.active,
+            "Received GAN state update"
+        );
+        self.state_manager.set_gan_active(state.active);
+        self.state_manager
+            .set_gan_generator_ready(state.generator_ready);
+        self.state_manager
+            .set_gan_discriminator_ready(state.discriminator_ready);
+        self.state_manager.set_gan_model_version(state.model_version);
+        self.state_manager
+            .set_gan_variants_generated(state.variants_generated);
+        self.state_manager
+            .set_gan_evasion_rate(state.evasion_rate);
+        self.state_manager
+            .set_gan_gaps_identified(state.gaps_identified);
         Ok(())
     }
 
@@ -655,6 +771,13 @@ impl EventIngestion {
                                 "behavioral".into(),
                             ],
                             fused_score: fusion_result.fused_score,
+                            static_ai_score,
+                            esca_score,
+                            behavioral_score,
+                            files_affected: self
+                                .state_manager
+                                .get_uvm_file_ops(&uvm_id)
+                                .max(1),
                             containment_success: result.success,
                             forensic_path: None,
                             mitre_techniques: Vec::new(),
