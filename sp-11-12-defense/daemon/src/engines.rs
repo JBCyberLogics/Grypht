@@ -1,11 +1,21 @@
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tokio::task::JoinHandle;
-use tracing::info;
+use tracing::{info, warn};
 
 use grypht_defense::config::DefenseConfig;
 
-pub async fn start(config: &DefenseConfig) -> (JoinHandle<()>, JoinHandle<()>) {
+use crate::deception_mesh::canary_deployer::CanaryDeployer;
+use crate::deception_mesh::counter_exploitation::CounterExploitation;
+
+pub struct EngineHandles {
+    pub mutation_handle: JoinHandle<()>,
+    pub deception_handle: JoinHandle<()>,
+    pub counter_exploitation_handle: JoinHandle<()>,
+    pub canary_paths: Vec<String>,
+}
+
+pub async fn start(config: &DefenseConfig, bus_tx: tokio::sync::mpsc::Sender<Vec<u8>>) -> EngineHandles {
     let mutation_config = config.mutation.clone();
     let mutation_handle: JoinHandle<()> = if mutation_config.enabled {
         info!("Starting mutation engine...");
@@ -23,12 +33,10 @@ pub async fn start(config: &DefenseConfig) -> (JoinHandle<()>, JoinHandle<()>) {
         tokio::spawn(async { std::future::pending::<()>().await })
     };
 
-    let deception_handle: JoinHandle<()> = if config.deception.enabled {
+    let (deception_handle, counter_exploitation_handle, canary_paths) = if config.deception.enabled {
         info!("Starting deception mesh...");
 
-        let canary_deployer = Arc::new(RwLock::new(
-            crate::deception_mesh::canary_deployer::CanaryDeployer::new(),
-        ));
+        let canary_deployer = Arc::new(RwLock::new(CanaryDeployer::new()));
         let credential_injector = Arc::new(RwLock::new(
             crate::deception_mesh::credential_injector::CredentialInjector::new(),
         ));
@@ -45,12 +53,19 @@ pub async fn start(config: &DefenseConfig) -> (JoinHandle<()>, JoinHandle<()>) {
         let canary_count = config.deception.canary_count;
         let registry_count = config.deception.decoy_registry_count;
 
-        {
+        let deployed_canary_paths = {
             let mut cd = canary_deployer.write().await;
-            if let Ok(paths) = cd.deploy_all(&deploy_paths, canary_count) {
-                info!("Deployed {} canary files", paths.len());
+            match cd.deploy_all(&deploy_paths, canary_count) {
+                Ok(paths) => {
+                    info!("Deployed {} canary files", paths.len());
+                    paths
+                }
+                Err(e) => {
+                    warn!("Canary deployment failed: {}", e);
+                    Vec::new()
+                }
             }
-        }
+        };
 
         {
             let mut ci = credential_injector.write().await;
@@ -73,8 +88,50 @@ pub async fn start(config: &DefenseConfig) -> (JoinHandle<()>, JoinHandle<()>) {
             }
         }
 
+        let canary_paths_clone = deployed_canary_paths.clone();
+
+        let ce_bus_tx = bus_tx.clone();
+        let counter_exploitation_handle: JoinHandle<()> = if config.deception.counter_exploitation_enabled
+            && !deployed_canary_paths.is_empty()
+        {
+            info!(
+                "Starting counter-exploitation watcher for {} canaries",
+                deployed_canary_paths.len()
+            );
+            let mut ce = CounterExploitation::new(5);
+            ce.add_watches(&deployed_canary_paths);
+
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    if let Ok(events) = ce.check_all() {
+                        for event in events {
+                            warn!(
+                                "CANARY ACCESS DETECTED: {} (access #{})",
+                                event.path, event.access_number
+                            );
+                            if let Ok(payload) = serde_json::to_vec(&serde_json::json!({
+                                "event": "canary_access",
+                                "path": event.path,
+                                "access_number": event.access_number,
+                                "detected_at_ns": event.detected_at
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_nanos())
+                                    .unwrap_or(0)
+                            })) {
+                                let _ = ce_bus_tx.send(payload).await;
+                            }
+                        }
+                    }
+                }
+            })
+        } else {
+            info!("Counter-exploitation disabled");
+            tokio::spawn(async { std::future::pending::<()>().await })
+        };
+
         let decoy_config = config.deception.clone();
-        tokio::spawn(async move {
+        let d_handle: JoinHandle<()> = tokio::spawn(async move {
             let scheduler = crate::deception_mesh::rotation_scheduler::RotationScheduler::new(
                 decoy_config,
                 canary_deployer,
@@ -85,11 +142,22 @@ pub async fn start(config: &DefenseConfig) -> (JoinHandle<()>, JoinHandle<()>) {
             if let Err(e) = scheduler.start().await {
                 tracing::error!("Rotation scheduler error: {:?}", e);
             }
-        })
+        });
+
+        (d_handle, counter_exploitation_handle, canary_paths_clone)
     } else {
         info!("Deception mesh disabled");
-        tokio::spawn(async { std::future::pending::<()>().await })
+        (
+            tokio::spawn(async { std::future::pending::<()>().await }),
+            tokio::spawn(async { std::future::pending::<()>().await }),
+            Vec::new(),
+        )
     };
 
-    (mutation_handle, deception_handle)
+    EngineHandles {
+        mutation_handle,
+        deception_handle,
+        counter_exploitation_handle,
+        canary_paths,
+    }
 }
