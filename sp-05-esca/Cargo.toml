@@ -12,7 +12,7 @@ name = "grypht_esca"
 path = "src/lib.rs"
 
 [dependencies]
-ort = { version = "2.0.0-rc.12", features = ["load-dynamic"] }
+ort = { version = "2.0.0-rc.12", default-features = false, features = ["load-dynamic", "ndarray", "tracing", "api-24"] }
 ndarray = { version = "0.15.6", features = ["serde"] }
 rustfft = { version = "6.4.1", features = ["avx", "sse"] }
 serde = { version = "1.0.228", features = ["derive"] }

@@ -109,11 +109,19 @@ impl BusCore {
             cm.as_ref().map(|c| c.get_certificate())
         };
 
+        let encrypted_payload = {
+            let crypto = self.crypto.read().await;
+            match crypto.as_ref() {
+                Some(c) => c.encrypt_message(&payload, &[])?,
+                None => return Err(BusError::NotInitialized),
+            }
+        };
+
         let msg = Message::new(
             MessageType::Request,
             0,
             target,
-            payload,
+            encrypted_payload,
             cert.map(|c| c.signature).unwrap_or_default(),
         );
 
@@ -137,19 +145,32 @@ impl BusCore {
         if !self.initialized.load(Ordering::SeqCst) {
             return Err(BusError::NotInitialized);
         }
-        if timeout_ms > 0 {
+        let msg = if timeout_ms > 0 {
             match tokio::time::timeout(
                 std::time::Duration::from_millis(timeout_ms),
                 self.router.receive_for(endpoint),
             )
             .await
             {
-                Ok(result) => result,
-                Err(_) => Err(BusError::Timeout),
+                Ok(result) => result?,
+                Err(_) => return Err(BusError::Timeout),
             }
         } else {
-            self.router.receive_for(endpoint).await
-        }
+            self.router.receive_for(endpoint).await?
+        };
+
+        let decrypted_payload = {
+            let crypto = self.crypto.read().await;
+            match crypto.as_ref() {
+                Some(c) => c.decrypt_message(&msg.payload)?,
+                None => return Err(BusError::NotInitialized),
+            }
+        };
+
+        Ok(Message {
+            payload: decrypted_payload,
+            ..msg
+        })
     }
 
     pub fn health_check(&self) -> BusHealth {

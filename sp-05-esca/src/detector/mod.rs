@@ -1,4 +1,9 @@
+pub mod cnn_classifier;
+
+use std::path::Path;
+
 use crate::signal::SignalFeatures;
+use cnn_classifier::CnnClassifier;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum EscaThreat {
@@ -13,12 +18,14 @@ pub struct EscaDetector {
     threshold_benign: f32,
     threshold_suspicious: f32,
     threshold_attack: f32,
+    cnn: Option<CnnClassifier>,
 }
 
 enum DetectionMode {
     Statistical,
     PatternMatch,
     Hybrid,
+    Cnn,
 }
 
 impl EscaDetector {
@@ -31,13 +38,30 @@ impl EscaDetector {
         let detection_mode = match mode {
             "statistical" => DetectionMode::Statistical,
             "pattern" => DetectionMode::PatternMatch,
+            "cnn" => DetectionMode::Cnn,
             _ => DetectionMode::Hybrid,
         };
+
+        let cnn = if matches!(detection_mode, DetectionMode::Cnn) {
+            let model_path = std::env::var("GRYPHT_ESCA_MODEL")
+                .map(|p| Path::new(&p).to_path_buf())
+                .unwrap_or_else(|_| Path::new("/var/lib/grypht/esca_model.onnx").to_path_buf());
+            let classifier = CnnClassifier::new(&model_path, 1024);
+            if classifier.is_available() {
+                Some(classifier)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         EscaDetector {
             mode: detection_mode,
             threshold_benign,
             threshold_suspicious,
             threshold_attack,
+            cnn,
         }
     }
 
@@ -46,7 +70,20 @@ impl EscaDetector {
             DetectionMode::Statistical => self.analyze_statistical(features),
             DetectionMode::PatternMatch => self.analyze_pattern(features),
             DetectionMode::Hybrid => self.analyze_hybrid(features),
+            DetectionMode::Cnn => self.analyze_cnn(features),
         }
+    }
+
+    pub fn analyze_samples(&self, samples: &[f32]) -> (f32, EscaThreat) {
+        if let Some(ref cnn) = self.cnn {
+            match cnn.predict(samples) {
+                Ok(result) => return result,
+                Err(e) => {
+                    tracing::warn!("CNN inference failed: {}", e);
+                }
+            }
+        }
+        (0.0, EscaThreat::Benign)
     }
 
     fn score_from_features(&self, features: &SignalFeatures) -> f32 {
@@ -109,4 +146,34 @@ impl EscaDetector {
         let combined = 0.6 * stat_score + 0.4 * pattern_score;
         (combined, self.classify(combined))
     }
+
+    fn analyze_cnn(&self, features: &SignalFeatures) -> (f32, EscaThreat) {
+        if let Some(ref cnn) = self.cnn {
+            let samples = cnn_features_to_samples(features, 128);
+            match cnn.predict(&samples) {
+                Ok(result) => return result,
+                Err(e) => {
+                    tracing::warn!("CNN inference on features failed: {}", e);
+                }
+            }
+        }
+        self.analyze_hybrid(features)
+    }
+}
+
+fn cnn_features_to_samples(features: &SignalFeatures, len: usize) -> Vec<f32> {
+    let mut buf = Vec::with_capacity(len);
+    buf.push(features.spectral_energy as f32);
+    buf.push(features.dominant_freq as f32);
+    buf.push(features.spectral_entropy as f32);
+    buf.push(features.mean as f32);
+    buf.push(features.variance as f32);
+    buf.push(features.skewness as f32);
+    buf.push(features.kurtosis as f32);
+    buf.push(features.chi_square_stat as f32);
+    while buf.len() < len {
+        buf.push(0.0);
+    }
+    buf.truncate(len);
+    buf
 }

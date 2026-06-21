@@ -1,16 +1,22 @@
 pub mod bus_client;
+pub mod canary_handler;
 pub mod config;
 pub mod detector;
 pub mod error;
 pub mod monitor;
+pub mod pattern_database;
 pub mod profiler;
+pub mod session_manager;
 
 pub use bus_client::BehavioralBusClient;
+pub use canary_handler::CanaryHandler;
 pub use config::BehavioralConfig;
 pub use detector::AnomalyScorer;
 pub use error::BehavioralError;
 pub use monitor::MonitorHandle;
 pub use monitor::ProcessMonitor;
 pub use monitor::SyscallTracker;
+pub use pattern_database::{AttackPattern, PatternDatabase, PatternSeverity};
 pub use profiler::BehavioralProfile;
 pub use profiler::Profiler;
+pub use session_manager::{ProcessSession, SessionManager};

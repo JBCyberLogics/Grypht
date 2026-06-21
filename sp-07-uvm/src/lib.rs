@@ -11,3 +11,8 @@ pub use error::UvmError;
 pub use execution::ExecutionManager;
 pub use vm::sandbox::ExecutionResult;
 pub use vm::VmPool;
+
+#[cfg(target_os = "linux")]
+pub use backend::uvm_core::UvmCore;
+#[cfg(target_os = "linux")]
+pub use backend::memory_manager::MemoryManager;

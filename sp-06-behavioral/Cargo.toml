@@ -24,6 +24,7 @@ tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 thiserror = "1.0.69"
 uuid = { version = "1.23.3", features = ["v4", "serde"] }
 lru = "0.12.5"
+rand = "0.9"
 chrono = { version = "0.4.45", features = ["serde"] }
 grapht = { path = "../sp-01-hal" }
 grypht_bus = { path = "../sp-02-bus" }

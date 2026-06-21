@@ -1,15 +1,17 @@
 use std::time::Duration;
 
-const ENDPOINT_NAME: &str = "behavioral_engine";
-
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
 use grypht_behavioral::{
-    AnomalyScorer, BehavioralBusClient, BehavioralConfig, MonitorHandle, ProcessMonitor, Profiler,
+    AnomalyScorer, BehavioralBusClient, BehavioralConfig, MonitorHandle, PatternDatabase,
+    ProcessMonitor, Profiler, SessionManager, CanaryHandler,
 };
-
 use grypht_behavioral::monitor::process_monitor::ProcessEvent;
+use grypht_behavioral::session_manager::{SessionEvent, SessionEventType};
+
+const ENDPOINT_NAME: &str = "behavioral_engine";
+const CANARY_DIR: &str = "/var/lib/grypht/canaries";
 
 #[tokio::main]
 async fn main() {
@@ -43,13 +45,24 @@ async fn main() {
 
     info!(
         "Monitoring interval: {}ms, threshold: {:.2}, tracking: {}",
-        config.monitoring_interval_ms, config.anomaly_threshold, config.enable_process_tracking,
+        config.monitoring_interval_ms,
+        config.anomaly_threshold,
+        config.enable_process_tracking,
     );
 
     let mut monitor_handle = MonitorHandle::new(config.syscall_window_size);
     monitor_handle.start();
 
     let profiler = Profiler::new(config.max_profiles, config.history_retention_hours);
+    let mut pattern_db = PatternDatabase::new();
+    let session_mgr = SessionManager::new(config.max_profiles, 5000);
+
+    let mut canary_handler = CanaryHandler::new(
+        std::path::Path::new(CANARY_DIR),
+        60,
+    );
+    canary_handler.deploy_default_canaries();
+    canary_handler.start();
 
     info!("Connecting to bus...");
     let bus_path = std::env::var("GRYPHT_BUS_SOCKET")
@@ -76,26 +89,52 @@ async fn main() {
         };
 
         for proc in &processes {
+            let pid = proc.pid;
             let event = ProcessEvent {
                 event_type: grypht_behavioral::monitor::process_monitor::ProcessEventType::Created,
-                pid: proc.pid,
+                pid,
                 timestamp: chrono::Utc::now(),
                 name: proc.name.clone(),
             };
 
-            if let Err(e) = profiler.update(proc.pid, &event) {
-                warn!("Profile update failed for pid {}: {}", proc.pid, e);
+            let _ = session_mgr.start_session(pid, &proc.name);
+
+            if let Err(e) = profiler.update(pid, &event) {
+                warn!("Profile update failed for pid {}: {}", pid, e);
                 continue;
             }
 
-            if let Some(mut profile) = profiler.get_profile(proc.pid) {
+            if let Some(mut profile) = profiler.get_profile(pid) {
                 profile.total_cpu += proc.cpu;
                 if proc.memory > profile.peak_memory {
                     profile.peak_memory = proc.memory;
                 }
 
-                let score = monitor_handle.syscall_tracker.anomaly_score(proc.pid);
+                let score = monitor_handle.syscall_tracker.anomaly_score(pid);
                 profile.current_risk_score = score;
+
+                let _ = session_mgr.record_event(
+                    pid,
+                    SessionEvent::new(SessionEventType::Anomaly {
+                        score,
+                        description: format!("syscall anomaly score: {:.3}", score),
+                    }),
+                );
+
+                let matches = pattern_db.match_profile(&profile, 0.0);
+                for pm in matches {
+                    warn!(
+                        "Pattern match: {} against pid {} (score: {:.3}, severity: {:?})",
+                        pm.pattern.name, pid, pm.match_score, pm.pattern.severity,
+                    );
+                    let _ = session_mgr.record_event(
+                        pid,
+                        SessionEvent::new(SessionEventType::PatternMatch {
+                            pattern_name: pm.pattern.name.clone(),
+                            score: pm.match_score,
+                        }),
+                    );
+                }
 
                 if score > config.anomaly_threshold {
                     let report = AnomalyScorer::analyze(&profile);
@@ -110,7 +149,17 @@ async fn main() {
             }
         }
 
+        let canary_alerts = canary_handler.check_canaries();
+        for alert in canary_alerts {
+            warn!(
+                "Canary triggered: {} at {:?}, severity: {:?}",
+                alert.identifier, alert.path, alert.severity,
+            );
+            let _ = bus_client.publish_anomaly(&alert);
+        }
+
         profiler.prune_old();
+        session_mgr.prune_closed();
 
         tokio::time::sleep(Duration::from_millis(config.monitoring_interval_ms)).await;
     }

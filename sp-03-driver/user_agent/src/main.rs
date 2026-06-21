@@ -339,7 +339,7 @@ async fn read_relay(
 
                 // Try typed DriverCommand via bincode
                 if let Ok(cmd) = bincode::deserialize::<DriverCommand>(&payload) {
-                    dispatch_command(cmd, &canary_tracker);
+                    dispatch_command(cmd, &mut canary_tracker);
                 }
             }
             Err(e) => {
@@ -350,23 +350,35 @@ async fn read_relay(
     }
 }
 
-fn dispatch_command(cmd: DriverCommand, _tracker: &CanaryTracker) {
+fn dispatch_command(cmd: DriverCommand, tracker: &mut CanaryTracker) {
     match cmd.command_type {
         CommandType::SetBreakpoints => {
             if let Ok(addrs) = bincode::deserialize::<Vec<u64>>(&cmd.payload) {
                 info!("Setting {} breakpoints via command", addrs.len());
+                if let Err(e) = tracker.kernel.breakpoints.set_breakpoints(&addrs) {
+                    error!("Failed to set breakpoints: {}", e);
+                }
             }
         }
         CommandType::AddCanary => {
             if let Ok(paths) = bincode::deserialize::<Vec<String>>(&cmd.payload) {
                 info!("Adding {} canaries via command", paths.len());
+                if let Err(e) = tracker.register_paths(&paths) {
+                    error!("Failed to register canaries: {}", e);
+                }
             }
         }
         CommandType::RemoveCanary => {
-            info!("Remove canary command received");
+            if let Ok(paths) = bincode::deserialize::<Vec<String>>(&cmd.payload) {
+                for path in &paths {
+                    tracker.remove(path);
+                }
+                info!("Removed {} canaries via command", paths.len());
+            }
         }
         CommandType::RotateBreakpoints => {
-            info!("Rotate breakpoints command received");
+            info!("Rotating all breakpoints");
+            tracker.remove_all();
         }
         CommandType::SuspendMonitoring => {
             info!("Suspend monitoring command received");

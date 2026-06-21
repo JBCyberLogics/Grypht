@@ -45,15 +45,12 @@ impl TpmIntegrity {
             libc::close(fd);
         }
 
-        if read < 6 {
+        if read < 10 {
             return Err("TPM response too short".into());
         }
 
         let resp_code = u32::from_be_bytes([
-            resp[resp.len() - 4],
-            resp[resp.len() - 3],
-            resp[resp.len() - 2],
-            resp[resp.len() - 1],
+            resp[6], resp[7], resp[8], resp[9],
         ]);
 
         if resp_code != 0 {

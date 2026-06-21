@@ -69,6 +69,11 @@ impl IpcChannel {
         Ok(())
     }
 
+    pub fn register_user_pid(&self, pid: u32) {
+        *self.user_pid.lock().unwrap() = Some(pid);
+        info!("User PID {} registered for IPC", pid);
+    }
+
     pub fn send_event(&self, data: &[u8]) -> Result<(), CoreError> {
         let fd = self.fd.lock().unwrap().ok_or(CoreError::NotInitialized)?;
         let pid = self

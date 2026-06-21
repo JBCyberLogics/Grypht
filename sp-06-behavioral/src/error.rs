@@ -14,6 +14,14 @@ pub enum BehavioralError {
     ConfigInvalid(String),
     #[error("Process not found: {0}")]
     ProcessNotFound(u32),
+    #[error("Pattern not found: {0}")]
+    PatternNotFound(String),
+    #[error("Session not found: {0}")]
+    SessionNotFound(u32),
+    #[error("Canary deployment failed: {0}")]
+    CanaryDeploymentFailed(String),
+    #[error("Canary alert: {0}")]
+    CanaryAlert(String),
     #[error("Bus disconnected")]
     BusDisconnected,
     #[error("Shutting down")]

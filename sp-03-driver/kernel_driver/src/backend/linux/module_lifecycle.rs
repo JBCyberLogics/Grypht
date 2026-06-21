@@ -31,6 +31,7 @@ impl ModuleLifecycle {
         info!("Linux kernel module lifecycle: init");
 
         ipc.initialize()?;
+        ipc.register_user_pid(std::process::id());
         info!("  [1/5] IPC channel initialized");
 
         file_filter.initialize(config)?;

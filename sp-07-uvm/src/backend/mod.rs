@@ -10,7 +10,9 @@ use crate::vm::sandbox::ExecutionResult;
 cfg_if::cfg_if! {
     if #[cfg(target_os = "linux")] {
         mod linux;
+        pub mod kvm;
         pub use self::linux::LinuxBackend as BackendImpl;
+        pub use self::kvm::KvmBackend;
     } else if #[cfg(target_os = "windows")] {
         mod windows;
         pub use self::windows::WindowsBackend as BackendImpl;
@@ -18,6 +20,9 @@ cfg_if::cfg_if! {
         compile_error!("unsupported platform for UVM backend");
     }
 }
+
+pub mod memory_manager;
+pub mod uvm_core;
 
 pub trait Backend: Send + Sync {
     fn create_vm(&self) -> Result<Uuid, UvmError>;
