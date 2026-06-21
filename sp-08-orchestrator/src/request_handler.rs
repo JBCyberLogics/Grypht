@@ -74,7 +74,7 @@ impl RequestHandler {
         self.state_manager.set_engines_active(engines_active);
         json!({
             "protection_status": if pause.is_paused { "paused" } else { &protection.status },
-            "csp_verified": true,
+            "csp_verified": self.state_manager.get_csp_verified(),
             "engines_active": engines_active,
             "engines_total": protection.engines_total,
             "threats_today": threats_today,
@@ -112,7 +112,7 @@ impl RequestHandler {
                     "classification": t.classification,
                     "source_file": t.file_path,
                     "detection_method": t.detection_methods.first().unwrap_or(&String::new()),
-                    "files_affected": 1,
+                    "files_affected": t.files_affected,
                     "status": if t.containment_success { "contained" } else { "unresolved" },
                 })
             })
@@ -134,18 +134,18 @@ impl RequestHandler {
                 "file_path": t.file_path,
                 "file_hash": t.file_hash,
                 "detection_sources": t.detection_methods,
-                "static_ai_score": t.fused_score * 0.8,
-                "esca_score": t.fused_score * 0.6,
-                "behavioral_score": t.fused_score * 0.7,
+                "static_ai_score": t.static_ai_score,
+                "esca_score": t.esca_score,
+                "behavioral_score": t.behavioral_score,
                 "canary_triggered": t.detection_methods.iter().any(|m| m.contains("canary")),
                 "fusion_score": t.fused_score,
-                "process_tree": [],
-                "behavioral_timeline": [],
+                "process_tree": self.get_process_tree_for_uvm(&t),
+                "behavioral_timeline": serde_json::to_value(self.state_manager.get_behavioral_events(&t.uvm_id)).unwrap_or_default(),
                 "recovered_artifacts": [],
                 "mitre_techniques": t.mitre_techniques,
                 "uvm_id": t.uvm_id,
                 "uvm_process": uvm_info.map(|(_, s)| s.process_name).unwrap_or_default(),
-                "files_affected": 1,
+                "files_affected": t.files_affected,
                 "forensic_path": t.forensic_path,
                 "status": if t.containment_success { "contained" } else { "unresolved" },
             })
@@ -272,15 +272,15 @@ impl RequestHandler {
         let next_rotation = last_rotation.map(|t| t + chrono::Duration::hours(6));
         json!({
             "active": true,
-            "canary_files_count": 12,
-            "fake_credentials_count": 8,
-            "bogus_tgts_count": 4,
-            "decoy_registry_count": 6,
-            "temporal_traps_count": 3,
+            "canary_files_count": self.state_manager.get_deployed_canary_count(),
+            "fake_credentials_count": self.state_manager.get_deployed_credentials_count(),
+            "bogus_tgts_count": self.state_manager.get_deployed_tgts_count(),
+            "decoy_registry_count": self.state_manager.get_deployed_registry_entries(),
+            "temporal_traps_count": self.state_manager.get_deployed_traps_count(),
             "interactions_today": interactions,
             "canary_accesses_today": canary_accesses,
             "attacker_sessions_captured": canary_accesses,
-            "intelligence_captured_bytes": canary_accesses as u64 * 4096,
+            "intelligence_captured_bytes": self.state_manager.get_intelligence_bytes(),
             "last_rotation": last_rotation.map(|t| t.to_rfc3339()).unwrap_or_default(),
             "next_rotation": next_rotation.map(|t| t.to_rfc3339()).unwrap_or_default(),
         })
@@ -293,7 +293,7 @@ impl RequestHandler {
         json!({
             "success": true,
             "rotated_at": now.to_rfc3339(),
-            "new_canary_count": 12,
+            "new_canary_count": self.state_manager.get_deployed_canary_count(),
             "message": "Decoys rotation initiated",
         })
     }
@@ -304,15 +304,15 @@ impl RequestHandler {
         let next_cycle = last_cycle.map(|t| t + chrono::Duration::minutes(30));
         json!({
             "active": true,
-            "mode": "balanced",
-            "coverage_percent": 78.0,
-            "interval_minutes": 30,
+            "mode": self.state_manager.get_mutation_mode(),
+            "coverage_percent": self.state_manager.get_mutation_coverage(),
+            "interval_minutes": self.state_manager.get_mutation_interval(),
             "last_cycle_at": last_cycle.map(|t| t.to_rfc3339()).unwrap_or_default(),
             "next_cycle_at": next_cycle.map(|t| t.to_rfc3339()).unwrap_or_default(),
-            "files_protected": 342,
+            "files_protected": self.state_manager.get_mutation_files_protected(),
             "mutations_today": mutations_today,
-            "equivalence_verified": mutations_today.saturating_sub(1).max(0),
-            "errors": [],
+            "equivalence_verified": self.state_manager.get_mutation_equivalence_verified(),
+            "errors": self.state_manager.get_mutation_errors(),
         })
     }
 
@@ -323,7 +323,7 @@ impl RequestHandler {
         json!({
             "success": true,
             "started_at": now.to_rfc3339(),
-            "files_to_mutate": 342,
+            "files_to_mutate": self.state_manager.get_mutation_files_protected(),
             "message": "Mutation cycle forced",
         })
     }
@@ -335,10 +335,10 @@ impl RequestHandler {
         let last_trained = self.state_manager.get_gan_last_trained();
         let next_training = last_trained.map(|t| t + chrono::Duration::hours(1));
         json!({
-            "active": true,
-            "generator_ready": true,
-            "discriminator_ready": true,
-            "model_version": "0.1.0",
+            "active": self.state_manager.get_gan_active(),
+            "generator_ready": self.state_manager.get_gan_generator_ready(),
+            "discriminator_ready": self.state_manager.get_gan_discriminator_ready(),
+            "model_version": self.state_manager.get_gan_model_version(),
             "last_trained": last_trained.map(|t| t.to_rfc3339()).unwrap_or_default(),
             "variants_generated_today": variants_today,
             "evasion_rate_percent": evasion_rate,
@@ -520,24 +520,9 @@ impl RequestHandler {
     }
 
     fn list_endpoints(&self) -> Value {
-        let registered: Vec<(u32, &str)> = vec![
-            (1, "kernel_driver"),
-            (2, "static_ai_engine"),
-            (3, "esca_engine"),
-            (4, "behavioral_engine"),
-            (5, "uvm_manager"),
-            (6, "orchestrator"),
-            (7, "threat_hunter"),
-            (8, "predictive_engine"),
-            (9, "mutation_engine"),
-            (10, "deception_mesh"),
-            (11, "dashboard"),
-            (12, "cli_controller"),
-            (13, "installer_updater"),
-        ];
-
         let healthy = self.heartbeat_monitor.check_all();
-        let endpoints: Vec<Value> = registered
+        let endpoints: Vec<Value> = self.state_manager
+            .get_endpoint_names()
             .into_iter()
             .map(|(id, name)| {
                 let health = self.heartbeat_monitor.get_component_health(id);
@@ -550,7 +535,7 @@ impl RequestHandler {
                     "last_heartbeat": health.as_ref().map(|h| h.last_heartbeat.to_rfc3339()).unwrap_or_default(),
                     "missed_heartbeats": health.as_ref().map(|h| h.missed_heartbeats).unwrap_or(0),
                     "registered_at": Utc::now().to_rfc3339(),
-                    "messages_processed": 0,
+                    "messages_processed": self.state_manager.get_endpoint_messages(id),
                 })
             })
             .collect();
@@ -620,6 +605,22 @@ impl RequestHandler {
                 "current_version": current,
                 "message": "Already up to date",
             })
+        }
+    }
+
+    fn get_process_tree_for_uvm(&self, record: &crate::threat_register::ThreatRecord) -> Value {
+        let uvm_info = self.state_manager.get_active_uvms().iter().find(|(id, _)| *id == record.uvm_id).cloned();
+        if let Some((_, state)) = uvm_info {
+            let proc = self.state_manager.get_process_tree().get_process(state.pid);
+            let ancestors = proc.as_ref().map(|p| self.state_manager.get_process_tree().get_ancestors(p.pid)).unwrap_or_default();
+            let descendants = proc.as_ref().map(|p| self.state_manager.get_process_tree().get_descendants(p.pid)).unwrap_or_default();
+            json!({
+                "target": proc,
+                "ancestors": ancestors,
+                "descendants": descendants,
+            })
+        } else {
+            json!([])
         }
     }
 }
