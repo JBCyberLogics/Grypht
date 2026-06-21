@@ -232,7 +232,7 @@ async fn main() {
             .unwrap_or_else(|_| "/tmp/grypht_orchestrator.sock".to_string());
         tokio::spawn(async move {
             use tokio::io::{AsyncReadExt, AsyncWriteExt};
-            use tokio::net::{UnixListener, UnixStream};
+            use tokio::net::UnixListener;
 
             let _ = tokio::fs::remove_file(&cli_socket_path).await;
             let listener = UnixListener::bind(&cli_socket_path).expect("Failed to bind CLI socket");

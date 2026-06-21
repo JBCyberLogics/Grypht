@@ -136,6 +136,8 @@ impl EventIngestion {
         let request_handler = Arc::new(RequestHandler::new(
             state_manager.clone(),
             heartbeat_monitor.clone(),
+            verdict_engine.clone(),
+            dispatcher.clone(),
         ));
         EventIngestion {
             bus,
@@ -453,6 +455,9 @@ impl EventIngestion {
             }
             "destroyed" | "completed" => {
                 self.state_manager.remove_uvm(&event.uvm_id);
+                if event.event_type == "destroyed" {
+                    self.state_manager.increment_uvm_destroyed();
+                }
             }
             _ => {
                 warn!("Unknown UVM event type: {}", event.event_type);
@@ -472,6 +477,8 @@ impl EventIngestion {
             process_name = event.process_name,
             "Breakpoint event received; canary triggered"
         );
+
+        self.state_manager.record_canary_access();
 
         let uvm_id = event.uvm_id.unwrap_or_else(Uuid::nil);
 
