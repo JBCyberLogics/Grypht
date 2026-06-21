@@ -1,0 +1,232 @@
+{
+    "classes": [
+        {
+            "className": "SettingsController",
+            "lineNumber": 10,
+            "methods": [
+                {
+                    "access": "public",
+                    "index": 3,
+                    "lineNumber": 36,
+                    "name": "refreshConfig",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "key",
+                            "type": "QString"
+                        },
+                        {
+                            "name": "value",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 4,
+                    "lineNumber": 37,
+                    "name": "saveConfig",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 5,
+                    "lineNumber": 38,
+                    "name": "checkUpdates",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 6,
+                    "lineNumber": 39,
+                    "name": "installUpdate",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "path",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 7,
+                    "lineNumber": 40,
+                    "name": "exportDiagnostics",
+                    "returnType": "int"
+                }
+            ],
+            "object": true,
+            "properties": [
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 0,
+                    "lineNumber": 12,
+                    "name": "currentSection",
+                    "notify": "sectionChanged",
+                    "read": "currentSection",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QString",
+                    "user": false,
+                    "write": "setCurrentSection"
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 1,
+                    "lineNumber": 13,
+                    "name": "generalConfig",
+                    "notify": "configChanged",
+                    "read": "generalConfig",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 2,
+                    "lineNumber": 14,
+                    "name": "cloudConfig",
+                    "notify": "configChanged",
+                    "read": "cloudConfig",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 3,
+                    "lineNumber": 15,
+                    "name": "notificationsConfig",
+                    "notify": "configChanged",
+                    "read": "notificationsConfig",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 4,
+                    "lineNumber": 16,
+                    "name": "sweepConfig",
+                    "notify": "configChanged",
+                    "read": "sweepConfig",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 5,
+                    "lineNumber": 17,
+                    "name": "integrationsConfig",
+                    "notify": "configChanged",
+                    "read": "integrationsConfig",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 6,
+                    "lineNumber": 18,
+                    "name": "updateStatus",
+                    "notify": "updateChanged",
+                    "read": "updateStatus",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 7,
+                    "lineNumber": 19,
+                    "name": "whitelist",
+                    "notify": "configChanged",
+                    "read": "whitelist",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonArray",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 8,
+                    "lineNumber": 20,
+                    "name": "systemInfo",
+                    "notify": "configChanged",
+                    "read": "systemInfo",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                }
+            ],
+            "qualifiedClassName": "SettingsController",
+            "signals": [
+                {
+                    "access": "public",
+                    "index": 0,
+                    "lineNumber": 43,
+                    "name": "sectionChanged",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 1,
+                    "lineNumber": 44,
+                    "name": "configChanged",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 2,
+                    "lineNumber": 45,
+                    "name": "updateChanged",
+                    "returnType": "void"
+                }
+            ],
+            "superClasses": [
+                {
+                    "access": "public",
+                    "name": "QObject"
+                }
+            ]
+        }
+    ],
+    "inputFile": "SettingsController.h",
+    "outputRevision": 69
+}

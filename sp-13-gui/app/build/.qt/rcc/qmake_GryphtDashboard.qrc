@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/GryphtDashboard">
+    <file alias="qmldir">/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard/qmldir</file>
+  </qresource>
+</RCC>
+

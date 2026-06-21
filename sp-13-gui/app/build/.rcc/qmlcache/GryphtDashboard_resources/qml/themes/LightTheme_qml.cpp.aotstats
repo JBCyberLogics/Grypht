@@ -1,0 +1,15 @@
+{
+    "formatRevision": 1,
+    "modules": [
+        {
+            "moduleFiles": [
+                {
+                    "entries": [
+                    ],
+                    "filePath": "/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/themes/LightTheme.qml"
+                }
+            ],
+            "moduleId": "GryphtDashboard(GryphtDashboard)"
+        }
+    ]
+}

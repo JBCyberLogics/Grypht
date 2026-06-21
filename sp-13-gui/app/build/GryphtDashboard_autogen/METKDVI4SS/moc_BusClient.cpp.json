@@ -1,0 +1,267 @@
+{
+    "classes": [
+        {
+            "className": "BusClient",
+            "lineNumber": 11,
+            "methods": [
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "socketPath",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 0,
+                    "lineNumber": 17,
+                    "name": "connectToBus",
+                    "returnType": "bool"
+                },
+                {
+                    "access": "public",
+                    "index": 1,
+                    "lineNumber": 18,
+                    "name": "disconnectFromBus",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 2,
+                    "isConst": true,
+                    "lineNumber": 19,
+                    "name": "isConnected",
+                    "returnType": "bool"
+                },
+                {
+                    "access": "public",
+                    "index": 3,
+                    "lineNumber": 21,
+                    "name": "getSystemState",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "limit",
+                            "type": "uint32_t"
+                        },
+                        {
+                            "name": "offset",
+                            "type": "uint32_t"
+                        },
+                        {
+                            "name": "severity",
+                            "type": "QString"
+                        },
+                        {
+                            "name": "type",
+                            "type": "QString"
+                        },
+                        {
+                            "name": "query",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 4,
+                    "lineNumber": 22,
+                    "name": "getThreats",
+                    "returnType": "QJsonArray"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "threatId",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 5,
+                    "lineNumber": 23,
+                    "name": "getThreatDetail",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "index": 6,
+                    "lineNumber": 24,
+                    "name": "getUvmStatus",
+                    "returnType": "QJsonArray"
+                },
+                {
+                    "access": "public",
+                    "index": 7,
+                    "lineNumber": 25,
+                    "name": "getDeceptionStatus",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "index": 8,
+                    "lineNumber": 26,
+                    "name": "getMutationStatus",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "index": 9,
+                    "lineNumber": 27,
+                    "name": "getGanStatus",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "index": 10,
+                    "lineNumber": 28,
+                    "name": "getResourceBreakdown",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "full",
+                            "type": "bool"
+                        }
+                    ],
+                    "index": 11,
+                    "lineNumber": 29,
+                    "name": "startSweep",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 12,
+                    "lineNumber": 30,
+                    "name": "stopSweep",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "minutes",
+                            "type": "uint32_t"
+                        }
+                    ],
+                    "index": 13,
+                    "lineNumber": 31,
+                    "name": "pauseProtection",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 14,
+                    "lineNumber": 32,
+                    "name": "resumeProtection",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 15,
+                    "lineNumber": 33,
+                    "name": "rotateDecoys",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 16,
+                    "lineNumber": 34,
+                    "name": "forceMutation",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 17,
+                    "lineNumber": 35,
+                    "name": "startGanTraining",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "key",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 18,
+                    "lineNumber": 36,
+                    "name": "getConfig",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "key",
+                            "type": "QString"
+                        },
+                        {
+                            "name": "value",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 19,
+                    "lineNumber": 37,
+                    "name": "setConfig",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "threatId",
+                            "type": "QString"
+                        },
+                        {
+                            "name": "path",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 20,
+                    "lineNumber": 38,
+                    "name": "exportForensicReport",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "arguments": [
+                        {
+                            "name": "path",
+                            "type": "QString"
+                        }
+                    ],
+                    "index": 21,
+                    "lineNumber": 39,
+                    "name": "exportDiagnostics",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 22,
+                    "lineNumber": 40,
+                    "name": "checkForUpdates",
+                    "returnType": "QJsonObject"
+                },
+                {
+                    "access": "public",
+                    "index": 23,
+                    "lineNumber": 41,
+                    "name": "installUpdate",
+                    "returnType": "int"
+                }
+            ],
+            "object": true,
+            "qualifiedClassName": "BusClient",
+            "superClasses": [
+                {
+                    "access": "public",
+                    "name": "QObject"
+                }
+            ]
+        }
+    ],
+    "inputFile": "BusClient.h",
+    "outputRevision": 69
+}

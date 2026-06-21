@@ -1,0 +1,16 @@
+<RCC>
+  <qresource prefix="/GryphtDashboard/">
+    <file alias="resources/qml/MainWindow.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/MainWindow.qml</file>
+    <file alias="resources/qml/HomeView.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/HomeView.qml</file>
+    <file alias="resources/qml/ThreatsView.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/ThreatsView.qml</file>
+    <file alias="resources/qml/SystemView.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/SystemView.qml</file>
+    <file alias="resources/qml/ShieldView.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/ShieldView.qml</file>
+    <file alias="resources/qml/SettingsView.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/SettingsView.qml</file>
+    <file alias="resources/qml/NavigationRail.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/NavigationRail.qml</file>
+    <file alias="resources/qml/MetricCard.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/MetricCard.qml</file>
+    <file alias="resources/qml/themes/DarkTheme.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/themes/DarkTheme.qml</file>
+    <file alias="resources/qml/themes/LightTheme.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/themes/LightTheme.qml</file>
+    <file alias="resources/qml/themes/HighContrastTheme.qml">/home/darkage/Desktop/Grapht/sp-13-gui/app/resources/qml/themes/HighContrastTheme.qml</file>
+  </qresource>
+</RCC>
+

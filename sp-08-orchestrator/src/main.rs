@@ -102,7 +102,7 @@ async fn main() {
         ));
 
         info!("Orchestrator initialized in client mode. Reading from bus.");
-        let ingestion = ingestion.clone();
+        let ingestion_bus = ingestion.clone();
         let sock_path = socket_path.clone();
         tokio::spawn(async move {
             use tokio::io::AsyncReadExt;
@@ -140,7 +140,7 @@ async fn main() {
 
             // Set up response channel for bus request handling
             let (resp_tx, mut resp_rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
-            ingestion.set_response_tx(resp_tx);
+            ingestion_bus.set_response_tx(resp_tx);
 
             // Writer task: drains response channel and writes to bus
             tokio::spawn(async move {
@@ -189,7 +189,7 @@ async fn main() {
                                 }
                             }
                         });
-                        ingestion.set_response_tx(new_tx2);
+                        ingestion_bus.set_response_tx(new_tx2);
                         continue;
                     }
                 }
@@ -201,7 +201,7 @@ async fn main() {
                 if reader.read_exact(&mut buf).await.is_err() {
                     continue;
                 }
-                if let Err(e) = ingestion.process_raw_message(&buf) {
+                if let Err(e) = ingestion_bus.process_raw_message(&buf) {
                     warn!("Event processing error: {}", e);
                 }
             }
@@ -221,6 +221,83 @@ async fn main() {
                             missed = comp.missed_heartbeats,
                             "Unhealthy component detected"
                         );
+                    }
+                }
+            }
+        });
+
+        // JSON listener for CLI commands (separate from bus protocol)
+        let cli_listener_ingestion = ingestion.clone();
+        let cli_socket_path = std::env::var("GRYPHT_ORCHESTRATOR_SOCKET")
+            .unwrap_or_else(|_| "/tmp/grypht_orchestrator.sock".to_string());
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            use tokio::net::{UnixListener, UnixStream};
+
+            let _ = tokio::fs::remove_file(&cli_socket_path).await;
+            let listener = UnixListener::bind(&cli_socket_path).expect("Failed to bind CLI socket");
+            info!("CLI JSON listener bound to {}", cli_socket_path);
+
+            loop {
+                match listener.accept().await {
+                    Ok((mut stream, _addr)) => {
+                        let ingestion = cli_listener_ingestion.clone();
+                        tokio::spawn(async move {
+                            let mut buf = Vec::with_capacity(1024);
+                            loop {
+                                buf.clear();
+                                // Read 4-byte length prefix (big-endian)
+                                let mut len_buf = [0u8; 4];
+                                if let Err(_) = stream.read_exact(&mut len_buf).await {
+                                    break;
+                                }
+                let len = u32::from_be_bytes(len_buf) as usize;
+                if len > 1024 * 1024 {
+                                    continue;
+                                }
+                buf.resize(len, 0);
+                                if let Err(_) = stream.read_exact(&mut buf).await {
+                                    break;
+                                }
+
+                                // Parse JSON request
+                                let request: serde_json::Value = match serde_json::from_slice(&buf) {
+                                    Ok(v) => v,
+                                    Err(_) => {
+                                        // Send error response: length 0 indicates error
+                                        let _ = stream.write_all(&[0, 0, 0, 0]).await;
+                                        continue;
+                                    }
+                                };
+
+                                let request_type = request.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                                let params = request.get("params").cloned().unwrap_or(serde_json::Value::Null);
+
+                                // Process request via handler
+                                let response_value = ingestion.request_handler().handle_request(request_type, &params);
+                                let response_bytes = match serde_json::to_vec(&response_value) {
+                                    Ok(v) => v,
+                                    Err(_) => {
+                                        let error_obj = serde_json::json!({
+                                            "error": "Internal error serializing response"
+                                        });
+                                        serde_json::to_vec(&error_obj).unwrap_or_default()
+                                    }
+                                };
+
+                                // Send length-prefixed JSON response
+                                let len = (response_bytes.len() as u32).to_be_bytes();
+                                let mut framed = Vec::with_capacity(4 + response_bytes.len());
+                                framed.extend_from_slice(&len);
+                                framed.extend_from_slice(&response_bytes);
+                                if let Err(_) = stream.write_all(&framed).await {
+                                    break;
+                                }
+                            }
+                        });
+                    }
+                    Err(e) => {
+                        error!("Failed to accept CLI connection: {}", e);
                     }
                 }
             }

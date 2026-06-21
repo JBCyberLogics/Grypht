@@ -153,6 +153,10 @@ impl EventIngestion {
         }
     }
 
+    pub fn request_handler(&self) -> Arc<RequestHandler> {
+        self.request_handler.clone()
+    }
+
     pub fn set_response_tx(&self, tx: tokio::sync::mpsc::UnboundedSender<Vec<u8>>) {
         *self.response_tx.lock() = Some(tx);
     }

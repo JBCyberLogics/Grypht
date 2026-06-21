@@ -1,0 +1,149 @@
+{
+    "classes": [
+        {
+            "className": "ShieldController",
+            "lineNumber": 10,
+            "methods": [
+                {
+                    "access": "public",
+                    "index": 1,
+                    "lineNumber": 29,
+                    "name": "refreshData",
+                    "returnType": "void"
+                },
+                {
+                    "access": "public",
+                    "index": 2,
+                    "lineNumber": 30,
+                    "name": "rotateDecoys",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 3,
+                    "lineNumber": 31,
+                    "name": "forceMutation",
+                    "returnType": "int"
+                },
+                {
+                    "access": "public",
+                    "index": 4,
+                    "lineNumber": 32,
+                    "name": "startGanTraining",
+                    "returnType": "int"
+                }
+            ],
+            "object": true,
+            "properties": [
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 0,
+                    "lineNumber": 12,
+                    "name": "deceptionStatus",
+                    "notify": "dataChanged",
+                    "read": "deceptionStatus",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 1,
+                    "lineNumber": 13,
+                    "name": "mutationStatus",
+                    "notify": "dataChanged",
+                    "read": "mutationStatus",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 2,
+                    "lineNumber": 14,
+                    "name": "ganStatus",
+                    "notify": "dataChanged",
+                    "read": "ganStatus",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonObject",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 3,
+                    "lineNumber": 15,
+                    "name": "canaryLog",
+                    "notify": "dataChanged",
+                    "read": "canaryLog",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonArray",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 4,
+                    "lineNumber": 16,
+                    "name": "mutationHistory",
+                    "notify": "dataChanged",
+                    "read": "mutationHistory",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonArray",
+                    "user": false
+                },
+                {
+                    "constant": false,
+                    "designable": true,
+                    "final": false,
+                    "index": 5,
+                    "lineNumber": 17,
+                    "name": "ganTrainingHistory",
+                    "notify": "dataChanged",
+                    "read": "ganTrainingHistory",
+                    "required": false,
+                    "scriptable": true,
+                    "stored": true,
+                    "type": "QJsonArray",
+                    "user": false
+                }
+            ],
+            "qualifiedClassName": "ShieldController",
+            "signals": [
+                {
+                    "access": "public",
+                    "index": 0,
+                    "lineNumber": 35,
+                    "name": "dataChanged",
+                    "returnType": "void"
+                }
+            ],
+            "superClasses": [
+                {
+                    "access": "public",
+                    "name": "QObject"
+                }
+            ]
+        }
+    ],
+    "inputFile": "ShieldController.h",
+    "outputRevision": 69
+}

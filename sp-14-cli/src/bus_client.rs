@@ -2,14 +2,18 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
 use tokio::time::timeout;
 use tracing::debug;
 
 use crate::error::CliError;
 
+#[cfg(unix)]
+use tokio::net::UnixStream as PlatformStream;
+#[cfg(windows)]
+use tokio::net::windows::named_pipe::NamedPipeClient as PlatformStream;
+
 pub struct BusClient {
-    stream: Option<UnixStream>,
+    stream: bool,
     socket_path: String,
     timeout_secs: u64,
 }
@@ -17,28 +21,42 @@ pub struct BusClient {
 impl BusClient {
     pub fn new(socket_path: &str, timeout_secs: u64) -> Self {
         BusClient {
-            stream: None,
+            stream: false,
             socket_path: socket_path.to_string(),
             timeout_secs,
         }
     }
 
+    #[cfg(unix)]
     pub async fn connect(&mut self) -> Result<(), CliError> {
-        let stream = UnixStream::connect(&self.socket_path).await.map_err(|e| {
+        let _ = PlatformStream::connect(&self.socket_path).await.map_err(|e| {
             CliError::BusConnectionFailed(format!("Cannot connect to {}: {}", self.socket_path, e))
         })?;
         debug!("Connected to bus at {}", self.socket_path);
-        self.stream = Some(stream);
+        self.stream = true;
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    pub async fn connect(&mut self) -> Result<(), CliError> {
+        use tokio::net::windows::named_pipe::ClientOptions;
+        let _ = ClientOptions::new().open(&self.socket_path).await.map_err(|e| {
+            CliError::BusConnectionFailed(format!("Cannot connect to {}: {}", self.socket_path, e))
+        })?;
+        debug!("Connected to bus at {}", self.socket_path);
+        self.stream = true;
         Ok(())
     }
 
     #[allow(dead_code)]
     pub fn is_connected(&self) -> bool {
-        self.stream.is_some()
+        self.stream
     }
 
     pub async fn send_request(&mut self, request_type: &str, params: Value) -> Result<Value, CliError> {
-        let stream = self.stream.as_mut().ok_or(CliError::BusDisconnected)?;
+        if !self.stream {
+            return Err(CliError::BusDisconnected);
+        }
 
         let body = serde_json::json!({
             "type": request_type,
@@ -50,6 +68,8 @@ impl BusClient {
         let mut framed = Vec::with_capacity(4 + body_bytes.len());
         framed.extend_from_slice(&len);
         framed.extend_from_slice(&body_bytes);
+
+        let mut stream = self.open_stream().await?;
 
         stream.write_all(&framed).await.map_err(|e| CliError::BusConnectionFailed(e.to_string()))?;
 
@@ -77,9 +97,20 @@ impl BusClient {
         Ok(response)
     }
 
+    #[cfg(unix)]
+    async fn open_stream(&self) -> Result<PlatformStream, CliError> {
+        PlatformStream::connect(&self.socket_path).await
+            .map_err(|e| CliError::BusConnectionFailed(e.to_string()))
+    }
+
+    #[cfg(windows)]
+    async fn open_stream(&self) -> Result<PlatformStream, CliError> {
+        tokio::net::windows::named_pipe::ClientOptions::new()
+            .open(&self.socket_path).await
+            .map_err(|e| CliError::BusConnectionFailed(e.to_string()))
+    }
+
     pub async fn disconnect(&mut self) {
-        if let Some(mut stream) = self.stream.take() {
-            let _ = stream.shutdown().await;
-        }
+        self.stream = false;
     }
 }

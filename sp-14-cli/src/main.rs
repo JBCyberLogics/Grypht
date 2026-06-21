@@ -149,7 +149,16 @@ enum UpdateAction {
 }
 
 fn default_socket_path() -> String {
-    std::env::var("GRYPHT_BUS_SOCKET").unwrap_or_else(|_| "/tmp/grypht_bus.sock".to_string())
+    #[cfg(unix)]
+    {
+        std::env::var("GRYPHT_BUS_SOCKET")
+            .unwrap_or_else(|_| "/tmp/grypht_orchestrator.sock".to_string())
+    }
+    #[cfg(windows)]
+    {
+        std::env::var("GRYPHT_BUS_SOCKET")
+            .unwrap_or_else(|_| r"\\.\pipe\grypht_bus".to_string())
+    }
 }
 
 #[tokio::main]

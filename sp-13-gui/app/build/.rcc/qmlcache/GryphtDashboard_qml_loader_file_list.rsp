@@ -1,0 +1,15 @@
+--resource
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/.qt/rcc/qmake_GryphtDashboard.qrc
+--resource
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/.qt/rcc/GryphtDashboard_raw_qml_0.qrc
+/GryphtDashboard/resources/qml/MainWindow.qml
+/GryphtDashboard/resources/qml/HomeView.qml
+/GryphtDashboard/resources/qml/ThreatsView.qml
+/GryphtDashboard/resources/qml/SystemView.qml
+/GryphtDashboard/resources/qml/ShieldView.qml
+/GryphtDashboard/resources/qml/SettingsView.qml
+/GryphtDashboard/resources/qml/NavigationRail.qml
+/GryphtDashboard/resources/qml/MetricCard.qml
+/GryphtDashboard/resources/qml/themes/DarkTheme.qml
+/GryphtDashboard/resources/qml/themes/LightTheme.qml
+/GryphtDashboard/resources/qml/themes/HighContrastTheme.qml

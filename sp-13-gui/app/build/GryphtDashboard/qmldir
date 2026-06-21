@@ -1,0 +1,16 @@
+module GryphtDashboard
+typeinfo GryphtDashboard.qmltypes
+prefer :/GryphtDashboard/
+MainWindow 1.0 resources/qml/MainWindow.qml
+HomeView 1.0 resources/qml/HomeView.qml
+ThreatsView 1.0 resources/qml/ThreatsView.qml
+SystemView 1.0 resources/qml/SystemView.qml
+ShieldView 1.0 resources/qml/ShieldView.qml
+SettingsView 1.0 resources/qml/SettingsView.qml
+NavigationRail 1.0 resources/qml/NavigationRail.qml
+MetricCard 1.0 resources/qml/MetricCard.qml
+DarkTheme 1.0 resources/qml/themes/DarkTheme.qml
+LightTheme 1.0 resources/qml/themes/LightTheme.qml
+HighContrastTheme 1.0 resources/qml/themes/HighContrastTheme.qml
+depends QtQuick
+

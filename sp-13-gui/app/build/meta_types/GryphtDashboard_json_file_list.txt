@@ -1,0 +1,5 @@
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard_autogen/include/../METKDVI4SS/moc_BusClient.cpp.json
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard_autogen/include/../METKDVI4SS/moc_SettingsController.cpp.json
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard_autogen/include/../METKDVI4SS/moc_ShieldController.cpp.json
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard_autogen/include/../METKDVI4SS/moc_SystemController.cpp.json
+/home/darkage/Desktop/Grapht/sp-13-gui/app/build/GryphtDashboard_autogen/include/../METKDVI4SS/moc_ThreatController.cpp.json
