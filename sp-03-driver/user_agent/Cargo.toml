@@ -17,6 +17,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
 thiserror.workspace = true
+memmap2 = "0.9"
 grypht_bus = { path = "../../sp-02-bus" }
 grypht_core = { path = "../kernel_driver" }
 

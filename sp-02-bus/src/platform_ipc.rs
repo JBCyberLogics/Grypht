@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::mpsc;
 use tracing::{error, info};
 
@@ -10,10 +9,12 @@ use crate::error::BusError;
 use crate::message::{Message, MessageType};
 use crate::message_router::MessageRouter;
 
+#[cfg(unix)]
+use tokio::net::{UnixListener, UnixStream};
+
 pub struct PlatformIpc {
     config: BusConfig,
     router: Arc<MessageRouter>,
-    #[allow(dead_code)]
     endpoint_id: EndpointId,
 }
 
@@ -27,6 +28,18 @@ impl PlatformIpc {
     }
 
     pub async fn start(&self) -> Result<(), BusError> {
+        #[cfg(unix)]
+        {
+            self.start_unix().await
+        }
+        #[cfg(windows)]
+        {
+            self.start_named_pipe().await
+        }
+    }
+
+    #[cfg(unix)]
+    async fn start_unix(&self) -> Result<(), BusError> {
         let socket_path = std::env::var("GRYPHT_BUS_SOCKET")
             .unwrap_or_else(|_| format!("/tmp/grypht_bus_{}.sock", self.config.node_identity));
 
@@ -35,17 +48,16 @@ impl PlatformIpc {
         let listener = UnixListener::bind(&socket_path)
             .map_err(|e| BusError::PlatformError(format!("Failed to bind socket: {}", e)))?;
 
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let metadata = std::fs::metadata(&socket_path)
-                .map_err(|e| BusError::PlatformError(e.to_string()))?;
-            let mut perms = metadata.permissions();
-            perms.set_mode(0o600);
-            let _ = std::fs::set_permissions(&socket_path, perms);
+            if let Ok(metadata) = std::fs::metadata(&socket_path) {
+                let mut perms = metadata.permissions();
+                perms.set_mode(0o600);
+                let _ = std::fs::set_permissions(&socket_path, perms);
+            }
         }
 
-        info!("Bus listening on {}", socket_path);
+        info!("Bus listening on unix socket: {}", socket_path);
 
         let router = self.router.clone();
 
@@ -54,7 +66,7 @@ impl PlatformIpc {
                 Ok((stream, _addr)) => {
                     let router = router.clone();
                     tokio::spawn(async move {
-                        if let Err(e) = handle_connection(stream, router).await {
+                        if let Err(e) = handle_unix_connection(stream, router).await {
                             error!("Connection handler error: {}", e);
                         }
                     });
@@ -65,9 +77,43 @@ impl PlatformIpc {
             }
         }
     }
+
+    #[cfg(windows)]
+    async fn start_named_pipe(&self) -> Result<(), BusError> {
+        let pipe_name = std::env::var("GRYPHT_BUS_SOCKET")
+            .unwrap_or_else(|_| format!(r"\\.\pipe\grypht_bus_{}", self.config.node_identity));
+
+        info!("Bus listening on named pipe: {}", pipe_name);
+
+        let router = self.router.clone();
+
+        loop {
+            match tokio::net::windows::named_pipe::ServerOptions::new()
+                .first_pipe_instance(true)
+                .create(pipe_name.as_str())
+            {
+                Ok(pipe) => {
+                    let router = router.clone();
+                    let pipe_name_clone = pipe_name.clone();
+                    tokio::spawn(async move {
+                        if let Err(e) = handle_named_pipe_connection(pipe, router, &pipe_name_clone).await {
+                            error!("Named pipe handler error: {}", e);
+                        }
+                    });
+                }
+                Err(e) => {
+                    error!("Failed to create named pipe: {}", e);
+                }
+            }
+        }
+    }
 }
 
-async fn handle_connection(stream: UnixStream, router: Arc<MessageRouter>) -> Result<(), BusError> {
+#[cfg(unix)]
+async fn handle_unix_connection(
+    stream: UnixStream,
+    router: Arc<MessageRouter>,
+) -> Result<(), BusError> {
     let (mut reader, writer) = stream.into_split();
     let (output_tx, mut output_rx) = mpsc::unbounded_channel::<Vec<u8>>();
 
@@ -80,6 +126,39 @@ async fn handle_connection(stream: UnixStream, router: Arc<MessageRouter>) -> Re
         }
     });
 
+    handle_framed_io(&mut reader, output_tx, router).await
+}
+
+#[cfg(windows)]
+async fn handle_named_pipe_connection(
+    mut pipe: tokio::net::windows::named_pipe::NamedPipeServer,
+    router: Arc<MessageRouter>,
+    _pipe_name: &str,
+) -> Result<(), BusError> {
+    pipe.connect().await
+        .map_err(|e| BusError::ConnectionError(e.to_string()))?;
+
+    let (mut reader, writer) = pipe.split();
+    let (output_tx, mut output_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+
+    tokio::spawn(async move {
+        use tokio::io::AsyncWrite;
+        let mut writer = writer;
+        while let Some(data) = output_rx.recv().await {
+            if writer.write_all(&data).await.is_err() {
+                break;
+            }
+        }
+    });
+
+    handle_framed_io(&mut reader, output_tx, router).await
+}
+
+async fn handle_framed_io(
+    reader: &mut (impl AsyncReadExt + Unpin),
+    output_tx: mpsc::UnboundedSender<Vec<u8>>,
+    router: Arc<MessageRouter>,
+) -> Result<(), BusError> {
     let mut is_first_message = true;
     let mut client_endpoint_id = 0u32;
     let mut client_conn_id = 0u64;

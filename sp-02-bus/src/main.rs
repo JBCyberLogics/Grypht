@@ -5,15 +5,17 @@ use tracing_subscriber::EnvFilter;
 
 struct Args {
     config_path: String,
-    _socket_path: Option<String>,
+    socket_path: Option<String>,
     log_level: String,
+    foreground: bool,
 }
 
 fn parse_args() -> Args {
     let args: Vec<String> = env::args().collect();
     let mut config_path = String::new();
-    let mut _socket_path = None;
+    let mut socket_path = None;
     let mut log_level = "info".to_string();
+    let mut foreground = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -23,7 +25,7 @@ fn parse_args() -> Args {
                 i += 2;
             }
             "--socket" if i + 1 < args.len() => {
-                _socket_path = Some(args[i + 1].clone());
+                socket_path = Some(args[i + 1].clone());
                 i += 2;
             }
             "--log-level" if i + 1 < args.len() => {
@@ -31,6 +33,11 @@ fn parse_args() -> Args {
                 i += 2;
             }
             "--foreground" => {
+                foreground = true;
+                i += 1;
+            }
+            "--daemonize" => {
+                foreground = false;
                 i += 1;
             }
             _ => {
@@ -41,8 +48,32 @@ fn parse_args() -> Args {
 
     Args {
         config_path,
-        _socket_path,
+        socket_path,
         log_level,
+        foreground,
+    }
+}
+
+fn daemonize() {
+    #[cfg(unix)]
+    {
+        use std::process;
+        match unsafe { libc::fork() } {
+            -1 => {
+                error!("fork() failed!");
+                process::exit(1);
+            }
+            0 => {
+                // Child process: session leader
+                unsafe {
+                    libc::setsid();
+                }
+            }
+            _ => {
+                // Parent process: exit
+                process::exit(0);
+            }
+        }
     }
 }
 
@@ -76,6 +107,14 @@ async fn main() {
         )
         .json()
         .init();
+
+    if !args.foreground {
+        daemonize();
+    }
+
+    if let Some(sock) = &args.socket_path {
+        env::set_var("GRYPHT_BUS_SOCKET", sock);
+    }
 
     let cap_path = resolve_cap_path(&args.config_path);
     let cap_json = match std::fs::read_to_string(&cap_path) {
@@ -132,20 +171,34 @@ async fn main() {
         bus.health_check().endpoints_registered
     );
 
-    if let Err(e) = bus.start_ipc().await {
-        error!("IPC server failed: {}", e);
-    }
+    let ipc_handle = tokio::spawn(async move {
+        if let Err(e) = bus.start_ipc().await {
+            error!("IPC server failed: {}", e);
+        }
+    });
 
-    match tokio::signal::ctrl_c().await {
-        Ok(()) => {
-            info!("Received shutdown signal, shutting down bus...");
-            if let Err(e) = bus.shutdown().await {
-                error!("Error during shutdown: {}", e);
+    let shutdown_handle = tokio::spawn(async move {
+        #[cfg(unix)]
+        {
+            let mut sigterm =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+                    .expect("Failed to install SIGTERM handler");
+            tokio::select! {
+                _ = sigterm.recv() => {
+                    info!("Received SIGTERM");
+                }
+                _ = tokio::signal::ctrl_c() => {
+                    info!("Received SIGINT");
+                }
             }
-            info!("Bus shutdown complete.");
         }
-        Err(e) => {
-            error!("Failed to listen for shutdown signal: {}", e);
+        #[cfg(not(unix))]
+        {
+            let _ = tokio::signal::ctrl_c().await;
+            info!("Received shutdown signal");
         }
-    }
+    });
+
+    shutdown_handle.await.ok();
+    info!("Bus shutdown complete.");
 }

@@ -48,6 +48,7 @@ pub fn collect(_log: &mut ProbeLog) -> Cpu {
     let (l1, l2, l3) = detect_cache(&cpuid);
 
     let features = collect_features(&cpuid);
+    let features = add_detected_features(features);
 
     Cpu {
         vendor_id,
@@ -192,6 +193,40 @@ fn collect_features<R: CpuIdReader>(cpuid: &CpuId<R>) -> Vec<String> {
         }
     }
 
+    features
+}
+
+fn add_detected_features(mut features: Vec<String>) -> Vec<String> {
+    // Detect EPT (Extended Page Tables) via kernel module parameter
+    if std::path::Path::new("/sys/module/kvm_intel/parameters/ept").exists() {
+        if let Ok(content) = std::fs::read_to_string("/sys/module/kvm_intel/parameters/ept") {
+            if content.trim() == "Y" || content.trim() == "1" {
+                features.push("ept".into());
+            }
+        }
+    }
+    // Also check AMD nested page tables (npt)
+    if std::path::Path::new("/sys/module/kvm_amd/parameters/npt").exists() {
+        if let Ok(content) = std::fs::read_to_string("/sys/module/kvm_amd/parameters/npt") {
+            if content.trim() == "Y" || content.trim() == "1" {
+                features.push("npt".into());
+            }
+        }
+    }
+    // Check /proc/cpuinfo for ept in flags
+    if !features.contains(&"ept".into()) {
+        let all_flags = std::fs::read_to_string("/proc/cpuinfo")
+            .ok()
+            .and_then(|s| {
+                s.lines()
+                    .find(|l| l.contains("flags"))
+                    .map(|l| l.to_lowercase())
+            })
+            .unwrap_or_default();
+        if all_flags.contains("ept") {
+            features.push("ept".into());
+        }
+    }
     features
 }
 

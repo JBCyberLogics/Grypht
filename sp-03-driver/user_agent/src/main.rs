@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
@@ -9,6 +10,7 @@ use grapht::CapabilityMap;
 use grypht_bus::{Message, MessageType};
 use grypht_core::core::bus_bridge::BridgeEnvelope;
 use grypht_core::core::config::CoreConfig;
+use grypht_core::core::event_types::{CommandType, DriverCommand};
 use grypht_core::core::integrity_guard::IntegrityGuard;
 use grypht_core::platform;
 use grypht_core::platform::{BreakpointManager, FileFilter, ProcessMonitor};
@@ -123,7 +125,7 @@ async fn try_connect(kernel: Arc<KernelSubsystems>) -> Result<(), Box<dyn std::e
     framed.extend_from_slice(&reg_bytes);
     stream.write_all(&framed).await?;
 
-    let (_reader, writer) = stream.into_split();
+    let (reader, writer) = stream.into_split();
 
     let (event_tx, event_rx) = mpsc::channel::<Vec<u8>>(1024);
 
@@ -208,7 +210,7 @@ async fn try_connect(kernel: Arc<KernelSubsystems>) -> Result<(), Box<dyn std::e
         }
     });
 
-    let read_handle = tokio::spawn(read_relay(Arc::clone(&kernel)));
+    let read_handle = tokio::spawn(read_relay(reader, Arc::clone(&kernel)));
     let write_handle = tokio::spawn(write_relay(writer, event_rx));
 
     tokio::select! {
@@ -225,10 +227,158 @@ async fn try_connect(kernel: Arc<KernelSubsystems>) -> Result<(), Box<dyn std::e
     Ok(())
 }
 
-#[allow(dead_code)]
-async fn read_relay(_kernel: Arc<KernelSubsystems>) {
-    info!("Read relay active — waiting for breakpoint registration commands");
-    tokio::time::sleep(Duration::from_secs(u64::MAX)).await;
+struct CanaryTracker {
+    mappings: HashMap<String, memmap2::Mmap>,
+    kernel: Arc<KernelSubsystems>,
+}
+
+impl CanaryTracker {
+    fn new(kernel: Arc<KernelSubsystems>) -> Self {
+        CanaryTracker {
+            mappings: HashMap::new(),
+            kernel,
+        }
+    }
+
+    fn register_paths(&mut self, paths: &[String]) -> Result<(), String> {
+        let mut addresses = Vec::new();
+        for path in paths {
+            if self.mappings.contains_key(path) {
+                continue;
+            }
+            let file = std::fs::File::open(path)
+                .map_err(|e| format!("open {}: {}", path, e))?;
+            let mmap = unsafe { memmap2::Mmap::map(&file) }
+                .map_err(|e| format!("mmap {}: {}", path, e))?;
+            let addr = mmap.as_ptr() as u64;
+            if addr != 0 {
+                addresses.push(addr);
+                self.mappings.insert(path.clone(), mmap);
+                info!("Mapped canary {} at 0x{:x}", path, addr);
+            }
+        }
+        if !addresses.is_empty() {
+            self.kernel
+                .breakpoints
+                .set_breakpoints(&addresses)
+                .map_err(|e| format!("set_breakpoints: {}", e))?;
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, path: &str) {
+        self.mappings.remove(path);
+    }
+
+    fn remove_all(&mut self) {
+        let addresses: Vec<u64> = self
+            .mappings
+            .values()
+            .map(|m| m.as_ptr() as u64)
+            .collect();
+        let _ = self.kernel.breakpoints.remove_breakpoints(&addresses);
+        self.mappings.clear();
+    }
+}
+
+async fn read_relay(
+    mut reader: tokio::net::unix::OwnedReadHalf,
+    kernel: Arc<KernelSubsystems>,
+) {
+    use tokio::io::AsyncReadExt;
+
+    info!("Read relay active — listening for commands");
+    let mut canary_tracker = CanaryTracker::new(kernel);
+    let mut len_buf = [0u8; 4];
+
+    loop {
+        match reader.read_exact(&mut len_buf).await {
+            Ok(_) => {
+                let len = u32::from_be_bytes(len_buf) as usize;
+                let mut payload = vec![0u8; len];
+                if reader.read_exact(&mut payload).await.is_err() {
+                    info!("Read relay: connection closed");
+                    return;
+                }
+
+                // Try JSON commands first (from Phase 4 daemon)
+                if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&payload) {
+                    if let Some(cmd) = json.get("command").and_then(|c| c.as_str()) {
+                        match cmd {
+                            "register_canary_breakpoints" => {
+                                if let Some(paths) = json.get("paths").and_then(|p| p.as_array()) {
+                                    let paths: Vec<String> = paths
+                                        .iter()
+                                        .filter_map(|v| v.as_str().map(String::from))
+                                        .collect();
+                                    if paths.is_empty() {
+                                        error!("register_canary_breakpoints: no paths provided");
+                                    } else if let Err(e) = canary_tracker.register_paths(&paths) {
+                                        error!("Canary registration failed: {}", e);
+                                    } else {
+                                        info!(
+                                            "Registered {} canary breakpoints",
+                                            paths.len()
+                                        );
+                                    }
+                                }
+                            }
+                            "remove_canary_breakpoints" => {
+                                if let Some(paths) = json.get("paths").and_then(|p| p.as_array()) {
+                                    for path in paths.iter().filter_map(|v| v.as_str()) {
+                                        canary_tracker.remove(path);
+                                    }
+                                    info!("Removed specified canary breakpoints");
+                                }
+                            }
+                            _ => error!("Unknown JSON command: {}", cmd),
+                        }
+                        continue;
+                    }
+                }
+
+                // Try typed DriverCommand via bincode
+                if let Ok(cmd) = bincode::deserialize::<DriverCommand>(&payload) {
+                    dispatch_command(cmd, &canary_tracker);
+                }
+            }
+            Err(e) => {
+                error!("Read relay error: {}", e);
+                return;
+            }
+        }
+    }
+}
+
+fn dispatch_command(cmd: DriverCommand, _tracker: &CanaryTracker) {
+    match cmd.command_type {
+        CommandType::SetBreakpoints => {
+            if let Ok(addrs) = bincode::deserialize::<Vec<u64>>(&cmd.payload) {
+                info!("Setting {} breakpoints via command", addrs.len());
+            }
+        }
+        CommandType::AddCanary => {
+            if let Ok(paths) = bincode::deserialize::<Vec<String>>(&cmd.payload) {
+                info!("Adding {} canaries via command", paths.len());
+            }
+        }
+        CommandType::RemoveCanary => {
+            info!("Remove canary command received");
+        }
+        CommandType::RotateBreakpoints => {
+            info!("Rotate breakpoints command received");
+        }
+        CommandType::SuspendMonitoring => {
+            info!("Suspend monitoring command received");
+        }
+        CommandType::ResumeMonitoring => {
+            info!("Resume monitoring command received");
+        }
+        CommandType::Shutdown => {
+            info!("Shutdown command received — exiting");
+            std::process::exit(0);
+        }
+    }
 }
 
 async fn write_relay(

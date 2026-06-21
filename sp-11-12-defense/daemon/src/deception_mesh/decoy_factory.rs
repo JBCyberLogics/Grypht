@@ -10,6 +10,33 @@ impl DecoyFactory {
         DecoyFactory
     }
 
+    pub fn get_enticing_canary_name(&self) -> String {
+        let names = [
+            "production_secrets.env",
+            "aws_credentials.conf",
+            "database_password.txt",
+            "backup_keys.asc",
+            "jenkins_api.token",
+            "kubeconfig_old.yaml",
+            "ssl_cert_backup.pem",
+            "github_pat.txt",
+            "docker_config.json",
+            "git_config_extra",
+            "npmrc_auth",
+            "pip_credentials.conf",
+            "mysql_my.cnf",
+            "postgres_pgpass.conf",
+            "redis_sentinel.conf",
+            "ansible_vault.key",
+            "terraform_tfvars",
+            "cloudflare_api.token",
+            "jwt_secret.key",
+            "ssh_privkey_old",
+        ];
+        let idx = rand::random::<usize>() % names.len();
+        names[idx].to_string()
+    }
+
     pub fn create_canary(&self, name: &str) -> Result<Vec<u8>, DeceptionError> {
         let mut rng = rand::thread_rng();
         let hash_hex = Sha256::digest(name.as_bytes())

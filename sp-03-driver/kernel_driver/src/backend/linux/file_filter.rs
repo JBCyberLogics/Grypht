@@ -16,6 +16,7 @@ const FAN_MARK_ADD: u32 = 1;
 const FAN_MARK_MOUNT: u32 = 0x10;
 const FAN_OPEN: u64 = 0x00000020;
 const FAN_CLOSE_WRITE: u64 = 0x00000008;
+const FAN_CLOSE_NOWRITE: u64 = 0x00000010;
 const FAN_ACCESS: u64 = 0x00000001;
 const FAN_MODIFY: u64 = 0x00000002;
 const FAN_DELETE: u64 = 0x00000200;
@@ -24,7 +25,7 @@ const FAN_ONDIR: u64 = 0x40000000;
 const FAN_EVENT_OK: u64 = 0x00000004;
 const FAN_ACCESS_PERM: u64 = 0x00020000;
 const FAN_OPEN_PERM: u64 = 0x00010000;
-const FAN_ALL_MASK: u64 = FAN_OPEN | FAN_CLOSE_WRITE | FAN_ACCESS | FAN_MODIFY | FAN_DELETE | FAN_RENAME | FAN_ONDIR | FAN_EVENT_OK | FAN_ACCESS_PERM | FAN_OPEN_PERM;
+const FAN_ALL_MASK: u64 = FAN_OPEN | FAN_CLOSE_WRITE | FAN_CLOSE_NOWRITE | FAN_ACCESS | FAN_MODIFY | FAN_DELETE | FAN_RENAME | FAN_ONDIR | FAN_EVENT_OK | FAN_ACCESS_PERM | FAN_OPEN_PERM;
 
 #[repr(C)]
 struct fanotify_event_metadata {
@@ -67,7 +68,7 @@ impl FileFilter {
         fire_fanotify_mark(
             fd,
             FAN_MARK_ADD | FAN_MARK_MOUNT,
-            FAN_OPEN | FAN_CLOSE_WRITE | FAN_ACCESS | FAN_MODIFY | FAN_DELETE | FAN_RENAME,
+            FAN_OPEN | FAN_CLOSE_WRITE | FAN_CLOSE_NOWRITE | FAN_ACCESS | FAN_MODIFY | FAN_DELETE | FAN_RENAME,
             libc::AT_FDCWD,
             root.as_ptr(),
         )
@@ -203,6 +204,8 @@ fn fanotify_mask_to_operation(mask: u64) -> FileOperation {
         FileOperation::Open
     } else if mask & FAN_CLOSE_WRITE != 0 {
         FileOperation::CloseModified
+    } else if mask & FAN_CLOSE_NOWRITE != 0 {
+        FileOperation::CloseUnmodified
     } else if mask & FAN_ACCESS != 0 {
         FileOperation::Access
     } else if mask & FAN_MODIFY != 0 {

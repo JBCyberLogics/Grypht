@@ -257,6 +257,56 @@ fn read_proc_exe(pid: u32) -> Option<String> {
     std::fs::read_link(&path).ok().map(|p| p.to_string_lossy().to_string())
 }
 
+pub fn parse_proc_stat(pid: u32) -> Option<ProcStatInfo> {
+    let path = format!("/proc/{}/stat", pid);
+    let content = std::fs::read_to_string(&path).ok()?;
+
+    // Format: pid (comm) state ppid pgrp session tty_nr tpgid flags minflt cminflt majflt cmajflt
+    // utime stime cutime cstime priority nice num_threads itrealvalue starttime
+    // Find the last ')' to split comm from the rest
+    let close_paren = content.rfind(')')?;
+    let after_paren = &content[close_paren + 2..];
+    let fields: Vec<&str> = after_paren.split_whitespace().collect();
+
+    if fields.len() < 20 {
+        return None;
+    }
+
+    Some(ProcStatInfo {
+        pid,
+        comm: content[content.find('(').map(|i| i + 1)?..close_paren].to_string(),
+        state: fields[0].chars().next().unwrap_or('?'),
+        ppid: fields[1].parse().ok()?,
+        pgrp: fields[2].parse().ok()?,
+        session: fields[3].parse().ok()?,
+        tty_nr: fields[4].parse().ok()?,
+        utime: fields[11].parse().ok()?,
+        stime: fields[12].parse().ok()?,
+        num_threads: fields[17].parse().ok()?,
+        starttime: fields[19].parse().ok()?,
+        vsize: fields.get(22).and_then(|s| s.parse().ok()).unwrap_or(0),
+        rss: fields.get(23).and_then(|s| s.parse().ok()).unwrap_or(0),
+        processor: fields.get(38).and_then(|s| s.parse().ok()).unwrap_or(0),
+    })
+}
+
+pub struct ProcStatInfo {
+    pub pid: u32,
+    pub comm: String,
+    pub state: char,
+    pub ppid: u32,
+    pub pgrp: u32,
+    pub session: u32,
+    pub tty_nr: u32,
+    pub utime: u64,
+    pub stime: u64,
+    pub num_threads: u32,
+    pub starttime: u64,
+    pub vsize: u64,
+    pub rss: u64,
+    pub processor: u32,
+}
+
 fn open_connector() -> Result<i32, String> {
     let fd = unsafe { libc::socket(libc::AF_NETLINK, libc::SOCK_DGRAM, NETLINK_CONNECTOR) };
     if fd < 0 {

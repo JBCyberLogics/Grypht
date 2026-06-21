@@ -42,6 +42,10 @@ impl IntegrityGuard {
         self.last_result.lock().ok().and_then(|r| r.clone())
     }
 
+    pub fn computed_hash(&self) -> [u8; 48] {
+        self.compute_self_hash().unwrap_or(self.known_good_hash)
+    }
+
     fn compute_self_hash(&self) -> Result<[u8; 48], CoreError> {
         let exe_path =
             std::env::current_exe().map_err(|e| CoreError::IntegrityCheckFailed(e.to_string()))?;

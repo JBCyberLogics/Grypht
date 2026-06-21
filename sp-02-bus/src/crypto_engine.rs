@@ -2,13 +2,17 @@ use aes_gcm::{
     aead::{Aead, KeyInit},
     Aes256Gcm, Nonce,
 };
-use p256::ecdsa::{signature::Signer, signature::Verifier, SigningKey, VerifyingKey};
+use hmac::{Hmac, Mac};
+use p256::ecdsa::{SigningKey, VerifyingKey};
 use p256::elliptic_curve::rand_core::OsRng;
 use rand::RngCore;
+use sha2::Sha384;
 use zeroize::Zeroize;
 
 use crate::config::BusConfig;
 use crate::error::BusError;
+
+type HmacSha384 = Hmac<Sha384>;
 
 pub struct CryptoEngine {
     session_key: [u8; 32],
@@ -64,21 +68,23 @@ impl CryptoEngine {
     }
 
     pub fn sign_message(&self, data: &[u8]) -> Result<Vec<u8>, BusError> {
-        let signature: p256::ecdsa::Signature = self.signing_key.sign(data);
-        Ok(signature.to_der().to_bytes().to_vec())
+        let mut mac =
+            <HmacSha384 as hmac::Mac>::new_from_slice(&self.session_key)
+                .map_err(|e| BusError::CryptoError(e.to_string()))?;
+        mac.update(data);
+        Ok(mac.finalize().into_bytes().to_vec())
     }
 
     pub fn verify_signature(
         &self,
         data: &[u8],
         signature: &[u8],
-        sender_public: &[u8],
     ) -> Result<bool, BusError> {
-        let verifying_key = VerifyingKey::from_sec1_bytes(sender_public)
-            .map_err(|e| BusError::CryptoError(format!("invalid public key: {}", e)))?;
-        let sig = p256::ecdsa::Signature::from_der(signature)
-            .map_err(|e| BusError::CryptoError(format!("invalid signature: {}", e)))?;
-        Ok(verifying_key.verify(data, &sig).is_ok())
+        let mut mac =
+            <HmacSha384 as hmac::Mac>::new_from_slice(&self.session_key)
+                .map_err(|e: hmac::digest::InvalidLength| BusError::CryptoError(e.to_string()))?;
+        mac.update(data);
+        Ok(mac.verify_slice(signature).is_ok())
     }
 
     pub fn generate_keypair(&self) -> Result<(Vec<u8>, Vec<u8>), BusError> {

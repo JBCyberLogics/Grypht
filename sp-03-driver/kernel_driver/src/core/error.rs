@@ -37,4 +37,7 @@ pub enum CoreError {
 
     #[error("Shutting down")]
     ShuttingDown,
+
+    #[error("Lifecycle error: {0}")]
+    LifecycleError(String),
 }

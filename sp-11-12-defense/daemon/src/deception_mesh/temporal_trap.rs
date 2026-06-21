@@ -17,6 +17,25 @@ impl TemporalTrap {
         }
     }
 
+    fn enticing_trap_name(&self) -> String {
+        let names = [
+            "backup_config_old.conf",
+            ".credentials_cache",
+            ".git-credentials.legacy",
+            "database_dump_2023.sql",
+            "notes_personal.txt",
+            "token_store.json",
+            "vpn_profile.ovpn",
+            ".ssh_known_hosts.old",
+            "aws_config_backup",
+            "deploy_keys_archive.zip",
+            "passwords.kdbx",
+            "id_rsa.bak",
+        ];
+        let idx = rand::random::<usize>() % names.len();
+        format!(".{}.grypht_{:x}", names[idx], rand::random::<u32>())
+    }
+
     pub fn deploy(
         &mut self,
         base_paths: &[String],
@@ -24,8 +43,8 @@ impl TemporalTrap {
     ) -> Result<Vec<String>, DeceptionError> {
         let mut deployed = Vec::new();
 
-        for i in 0..count as usize {
-            let name = format!(".trap_{}_{:x}", i, rand::random::<u32>());
+        for _ in 0..count as usize {
+            let name = self.enticing_trap_name();
             let content = self.generate_trap_content(&name);
 
             for base in base_paths {
