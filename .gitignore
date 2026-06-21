@@ -6,5 +6,9 @@ graphify-out/
 .idea/
 *.swp
 *~
+*.backup
+*.bak
+bus.log
 .DS_Store
 build-gui/
+sp-13-gui/app/build/
